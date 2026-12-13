@@ -1,6 +1,8 @@
 import { NavLink, Outlet, Link, useLocation } from "react-router";
 import { useEffect, useState } from "react";
 import { ConsultButton } from "../shared/ui/ConsultButton";
+import { ConsultPhones } from "../shared/ui/ConsultPhones";
+import { consultUrl } from "../shared/ui/config";
 import { SearchDialog } from "../features/search/SearchDialog";
 
 const tabs = [
@@ -34,7 +36,11 @@ export function Layout() {
       <footer className="mx-auto mt-16 max-w-6xl px-4 py-10 text-sm text-soft">
         <p><b className="text-ink">Vì sao Duy Vo chia sẻ:</b> Duy Vo dùng bộ 3 thường xuyên nên nghiên cứu kỹ để chia sẻ với quý bà con cô bác. Bà con hãy tìm hiểu chi tiết và hỏi ý kiến bác sĩ khi cần trước khi quyết định mua dùng.</p>
         <p className="mt-3"><b className="text-ink">Miễn trừ trách nhiệm:</b> nội dung là chia sẻ kinh nghiệm cá nhân và tổng hợp từ tài liệu công khai, không phải lời khuyên y khoa, không cam kết hiệu quả. Sản phẩm là thực phẩm bổ sung, không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh.</p>
-        <p className="mt-3">Trang thông tin độc lập, không phải trang chính thức của Micro Ingredients hay Purely Inspired.</p>
+        <div className="mt-5 rounded-2xl bg-panel p-4">
+          <p><b className="text-ink">Tư vấn tại Thực Dưỡng Phúc Thọ</b> (cửa hàng thực dưỡng đã đăng ký với Bộ Công Thương): <a className="font-semibold text-leaf underline" href={consultUrl("footer")} target="_blank" rel="noopener">thucduongphuctho.net</a></p>
+          <div className="mt-2"><ConsultPhones medium="footer" tone="light" /></div>
+        </div>
+        <p className="mt-3">Trang thông tin độc lập, không phải trang chính thức của Micro Ingredients, Purely Inspired hay NOW Foods.</p>
       </footer>
 
       {/* Điện thoại: nút tư vấn trong tầm ngón cái + thanh điều hướng dưới */}
