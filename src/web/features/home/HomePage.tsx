@@ -10,7 +10,7 @@ import { ArticleCard } from "../articles/ArticleCard";
 const products = [
   { slug: "spirulina-chlorella", img: "/media/img/tao-spirulina-chlorella-that.jpg", name: "Tảo Spirulina Chlorella", role: "Đạm thực vật, diệp lục", note: "720 viên · 50/50 · phá vách" },
   { slug: "co-lua-mi-non", img: "/media/img/co-lua-mi-that.jpg", name: "Cỏ lúa mì non", role: "Chất xơ lá xanh, kali", note: "454 g · nguyên lá · không gluten" },
-  { slug: "organic-greens", img: "/media/img/organic-greens-that.jpg", name: "Organic Greens", role: "18 vi chất, lợi khuẩn", note: "244 g · 39 siêu thực phẩm" },
+  { slug: "organic-greens", img: "/media/img/organic-greens-that.jpg", name: "Organic Greens", role: "18 vi chất, lợi khuẩn", note: "244 g hoặc 305 g · 39 siêu thực phẩm" },
 ];
 
 /** Luồng người dùng: hiểu nhanh (3 giây) → tin (bằng chứng, ảnh thật) → đi sâu (bài trụ cột) → quyết định (tư vấn). */
@@ -47,6 +47,26 @@ export function HomePage() {
                 <span className="mt-2 inline-block text-sm font-bold text-deep group-hover:text-leaf">Đọc cẩm nang →</span></div>
             </Link>
           ))}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 py-6">
+        <Link to="/bai-viet/huong-dan-dung-bo-3" className="flex items-center gap-4 rounded-3xl border border-leaf/30 bg-panel p-5 transition hover:shadow-md">
+          <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sun text-2xl">🥤</span>
+          <span><b className="block text-lg text-deep">Hướng dẫn dùng bộ 3 mỗi ngày</b><span className="text-sm text-soft">Liều, cách pha ly xanh 350 ml, giờ uống sau bữa ăn và lịch làm quen tuần đầu.</span></span>
+          <span className="ml-auto font-bold text-leaf">→</span>
+        </Link>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 py-10">
+        <div className="overflow-hidden rounded-3xl border border-black/10 bg-white md:grid md:grid-cols-2">
+          <img src="/media/img/duy-vo.jpg" alt="Duy Vo trên một cung đường đi bộ trong rừng" width="720" height="481" loading="lazy" className="h-full w-full object-cover" />
+          <div className="p-6">
+            <h2 className="text-2xl font-extrabold text-deep">Vì sao Duy Vo chia sẻ</h2>
+            <p className="mt-3">Duy Vo dùng bộ 3 thường xuyên trong lối sống năng động hằng ngày, từ công việc đến những chuyến đi bộ đường rừng. Vì tự dùng nên Duy Vo nghiên cứu kỹ thành phần, tiêu chuẩn chất lượng và cách nhận diện hàng thật, rồi tổng hợp lại để chia sẻ với quý bà con cô bác.</p>
+            <p className="mt-3 text-soft">Bà con hãy tìm hiểu chi tiết, hỏi ý kiến bác sĩ khi cần, trước khi quyết định mua dùng.</p>
+            <a href="https://www.youtube.com/@quocduy2401" target="_blank" rel="noopener" className="mt-4 inline-block font-bold text-leaf underline">Xem kênh YouTube Duy Vo →</a>
+          </div>
         </div>
       </section>
 
