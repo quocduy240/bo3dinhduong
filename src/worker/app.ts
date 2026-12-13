@@ -12,7 +12,7 @@ import { mediaRoutes } from "./modules/media/routes";
 import { analyticsRoutes } from "./modules/analytics/routes";
 import { seoRoutes } from "./modules/seo/http/routes";
 import { embedRoutes } from "./modules/embed/http/routes";
-import { prerenderArticle } from "./modules/seo/http/prerender";
+import { prerenderArticle, prerenderStatic, STATIC_PAGES } from "./modules/seo/http/prerender";
 import { updateRoutes } from "./modules/updates/http/routes";
 import { healthRoutes } from "./modules/health/http/routes";
 
@@ -41,13 +41,24 @@ export function createApp() {
     .route("/admin/videos", adminVideoRoutes)
     .route("/admin/updates", updateRoutes)
     .route("/admin/health", healthRoutes)
-    .get("/health", (c) => c.json({ ok: true, env: c.env.APP_ENV }));
+    .get("/health", async (c) => {
+      // Kiểm tra thật D1 (có bảng + dữ liệu) và KV; lỗi thì trả 503 để giám sát phát hiện ngay
+      const checks: Record<string, string> = {};
+      try {
+        const r = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM articles WHERE status='published'").first<{ n: number }>();
+        checks.d1 = r && r.n > 0 ? "ok" : "empty";
+      } catch { checks.d1 = "error"; }
+      try { await c.env.CACHE.get("health:ping"); checks.kv = "ok"; } catch { checks.kv = "error"; }
+      const ok = Object.values(checks).every((v) => v === "ok");
+      return c.json({ ok, env: c.env.APP_ENV, checks }, ok ? 200 : 503, { "Cache-Control": "no-store" });
+    });
 
   app.route("/api", api);
   app.route("/media", mediaRoutes);
   app.route("/", seoRoutes);
   app.route("/", embedRoutes);
   app.get("/bai-viet/:slug", prerenderArticle);
+  for (const path of Object.keys(STATIC_PAGES)) app.get(path, prerenderStatic);
 
   // Mọi đường dẫn khác: giao diện React (static assets, SPA fallback)
   app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
