@@ -45,7 +45,8 @@ export function EditorialPage() {
           <li>Cả 3 sản phẩm là <strong>thực phẩm bổ sung</strong>. Sản phẩm này không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh.</li>
           <li>Không gán công dụng phòng hay chữa bệnh cho sản phẩm. Nghiên cứu được trình bày là nghiên cứu về <strong>thành phần</strong> (spirulina, chlorella, cỏ lúa mì, lợi khuẩn), không phải về sản phẩm thương mại.</li>
           <li>Bài theo chủ đề sức khoẻ không đặt khối tư vấn sản phẩm, không đặt video chuyên gia cạnh sản phẩm.</li>
-          <li>Không có nút "Mua". Trang chỉ giới thiệu bà con tới Thực Dưỡng Phúc Thọ, cửa hàng thực dưỡng đã đăng ký với Bộ Công Thương, để được tư vấn trước khi quyết định.</li>
+          <li>Không có nút "Mua". Trang giới thiệu bà con tới Thực Dưỡng Phúc Thọ, cửa hàng thực dưỡng đã đăng ký với Bộ Công Thương, để được tư vấn trước khi quyết định.</li>
+          <li>Minh bạch: Duy Vo là khách hàng thường xuyên, hay mua và dùng bộ 3 tại Thực Dưỡng Phúc Thọ, nên giới thiệu nơi mình tin dùng. Bà con nên tự tìm hiểu, so sánh và hỏi ý kiến chuyên môn trước khi quyết định.</li>
           <li>Trang thông tin độc lập, không phải trang chính thức của Micro Ingredients, Purely Inspired hay NOW Foods.</li>
         </ul>
 
