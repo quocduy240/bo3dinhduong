@@ -57,7 +57,7 @@ export const STATIC_PAGES: Record<string, StaticPage> = {
   },
   "/kien-thuc": {
     title: "Bản đồ kiến thức bộ 3 dinh dưỡng | Bộ 3 dinh dưỡng",
-    description: "Bản đồ chủ đề, lộ trình đọc và từ điển thuật ngữ về tảo, cỏ lúa mì non, Organic Greens và dinh dưỡng thực vật.",
+    description: "Lộ trình đọc, bảng so sánh bộ 3, dưỡng chất chính, chuỗi chất lượng, mức bằng chứng, hiểu lầm thường gặp và từ điển thuật ngữ về tảo, cỏ lúa mì non, Organic Greens.",
     h1: "Bản đồ kiến thức",
     intro: "Các chủ đề, lộ trình đọc theo nhu cầu và từ điển thuật ngữ, liên kết chặt với nhau để đọc sâu mà không cần rời trang.",
     type: "CollectionPage",
