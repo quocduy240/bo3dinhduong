@@ -1,5 +1,5 @@
 /* Service worker: đọc lại bài đã xem khi mất mạng; ảnh và tài nguyên tĩnh cache lâu dài. */
-const STATIC = "bo3-static-v1", PAGES = "bo3-pages-v1";
+const STATIC = "bo3-static-v1", PAGES = "bo3-pages-v2";
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(STATIC).then((c) => c.addAll(["/", "/icon.svg"]))); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => ![STATIC, PAGES].includes(k)).map((k) => caches.delete(k)))));
@@ -8,6 +8,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  if (url.pathname === "/admin" || url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin")) return;
   if (url.pathname.startsWith("/api/") || e.request.mode === "navigate") {
     e.respondWith(fetch(e.request).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(PAGES).then((c) => c.put(e.request, copy)); }
