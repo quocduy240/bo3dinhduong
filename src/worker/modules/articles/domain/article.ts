@@ -13,6 +13,7 @@ export interface Article {
   /** Bài thuộc nhóm "vấn đề sức khoẻ" không được đặt khối sản phẩm (tuân thủ quảng cáo VN). */
   healthSensitive: boolean;
   status: "draft" | "published";
+  needsReview?: boolean;
   updatedAt: string;
 }
 

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import {
   TOPICS,
   type AdminArticleDto,
+  type AdminHealthSummaryDto,
   type AdminVideoDto,
   type AdminVideoPatch,
   type ArticleStatus,
@@ -16,7 +17,7 @@ import { formatSeconds, sanitizePreviewHtml } from "@shared/sanitizePreviewHtml"
 const TOKEN_KEY = "bo3-admin-token"; // Chỉ lưu sessionStorage (tự xoá khi đóng trình duyệt), không dùng localStorage
 const TOPIC_ENTRIES = Object.entries(TOPICS) as [Topic, string][];
 
-type Tab = "articles" | "videos";
+type Tab = "articles" | "videos" | "alerts";
 type ArticleFilter = "all" | ArticleStatus;
 type VideoFilter = "all" | VideoStatus;
 
@@ -102,6 +103,14 @@ export function AdminPage() {
   const [syncingVideos, setSyncingVideos] = useState(false);
   const [savingVideoId, setSavingVideoId] = useState<string | null>(null);
 
+  // Cảnh báo link hỏng & bài cũ quá 12 tháng
+  const [health, setHealth] = useState<AdminHealthSummaryDto | null>(null);
+  const [runningHealth, setRunningHealth] = useState(false);
+
+  // Cảnh báo link hỏng & bài cũ quá 12 tháng
+  const [health, setHealth] = useState<AdminHealthSummaryDto | null>(null);
+  const [runningHealth, setRunningHealth] = useState(false);
+
   useEffect(() => {
     const prevTitle = document.title;
     document.title = "Quản trị | Bộ 3 dinh dưỡng xanh";
@@ -149,12 +158,14 @@ export function AdminPage() {
     setLoading(true);
     setAuthError("");
     try {
-      const [arts, vids] = await Promise.all([
+      const [arts, vids, hlth] = await Promise.all([
         apiCall<AdminArticleDto[]>("/admin/articles"),
         apiCall<AdminVideoDto[]>("/admin/videos"),
+        apiCall<AdminHealthSummaryDto>("/admin/health").catch(() => null),
       ]);
       setArticles(arts);
       setVideos(vids);
+      setHealth(hlth);
       setVideoDrafts(Object.fromEntries(vids.map((v) => [v.youtubeId, v])));
     } catch (e) {
       setMsg({ kind: "err", text: (e as Error).message });
@@ -172,9 +183,43 @@ export function AdminPage() {
     setToken("");
     setArticles(null);
     setVideos(null);
+    setHealth(null);
     setEditing(null);
     setMsg(null);
     setAuthError("");
+  };
+
+  const alertCount = (health?.brokenLinks.length ?? 0) + (health?.staleArticles.length ?? 0);
+
+  const runHealthCheckNow = async () => {
+    setRunningHealth(true);
+    setMsg(null);
+    try {
+      const res = await apiCall<{
+        run: { checkedUrls: number; brokenCount: number; staleArticlesCount: number };
+        summary: AdminHealthSummaryDto;
+      }>("/admin/health/run", { method: "POST" });
+      setHealth(res.summary);
+      const refreshedArts = await apiCall<AdminArticleDto[]>("/admin/articles");
+      setArticles(refreshedArts);
+      setMsg({
+        kind: res.run.brokenCount > 0 || res.run.staleArticlesCount > 0 ? "err" : "ok",
+        text: `Đã kiểm tra ${res.run.checkedUrls} liên kết: ${res.run.brokenCount} link hỏng, ${res.run.staleArticlesCount} bài quá 12 tháng.`,
+      });
+    } catch (e) {
+      setMsg({ kind: "err", text: (e as Error).message });
+    } finally {
+      setRunningHealth(false);
+    }
+  };
+
+  const openArticleBySlug = (slug: string) => {
+    const found = articles?.find((a) => a.slug === slug);
+    if (!found) return;
+    setTab("articles");
+    setEditing(toForm(found));
+    setEditorMode("edit");
+    setMsg(null);
   };
 
   const filteredArticles = useMemo(() => {
@@ -230,8 +275,12 @@ export function AdminPage() {
         method: "PUT",
         body: JSON.stringify(payload),
       });
-      const refreshed = await apiCall<AdminArticleDto[]>("/admin/articles");
+      const [refreshed, refreshedHealth] = await Promise.all([
+        apiCall<AdminArticleDto[]>("/admin/articles"),
+        apiCall<AdminHealthSummaryDto>("/admin/health").catch(() => health),
+      ]);
       setArticles(refreshed);
+      setHealth(refreshedHealth);
       const found = refreshed.find((x) => x.slug === saved.slug);
       setEditing(found ? toForm(found) : null);
       setMsg({
@@ -393,7 +442,7 @@ export function AdminPage() {
             </button>
           </div>
         </div>
-        <nav className="mx-auto grid max-w-4xl grid-cols-2 border-t border-black/5 px-4">
+        <nav className="mx-auto grid max-w-4xl grid-cols-3 border-t border-black/5 px-4">
           <button
             type="button"
             onClick={() => {
@@ -419,10 +468,51 @@ export function AdminPage() {
           >
             Video ({videos?.length ?? 0})
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTab("alerts");
+              setEditing(null);
+              setMsg(null);
+            }}
+            className={`border-b-2 py-2.5 text-sm font-bold ${
+              tab === "alerts" ? "border-deep text-deep" : "border-transparent text-soft"
+            }`}
+          >
+            Cảnh báo{" "}
+            <span
+              className={`ml-1 inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-xs ${
+                alertCount > 0 ? "bg-[#d9822b] text-white" : "bg-black/10 text-soft"
+              }`}
+            >
+              {alertCount}
+            </span>
+          </button>
         </nav>
       </header>
 
       <main className="mx-auto max-w-4xl px-4 py-5">
+        {alertCount > 0 && tab !== "alerts" && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-l-4 border-[#d9822b] bg-[#fff6ec] p-3.5 text-sm text-ink">
+            <span>
+              <b>Cảnh báo bảo trì:</b>{" "}
+              {health?.brokenLinks.length ? `${health.brokenLinks.length} link hỏng` : ""}
+              {health?.brokenLinks.length && health?.staleArticles.length ? " · " : ""}
+              {health?.staleArticles.length ? `${health.staleArticles.length} bài quá 12 tháng` : ""}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setTab("alerts");
+                setEditing(null);
+              }}
+              className="rounded-full bg-[#d9822b] px-3 py-1 text-xs font-bold text-white"
+            >
+              Xem cảnh báo
+            </button>
+          </div>
+        )}
+
         {msg && (
           <div
             role="status"
@@ -526,6 +616,11 @@ export function AdminPage() {
                     {a.healthSensitive && (
                       <span className="rounded-full bg-[#fff1ec] px-2.5 py-0.5 font-semibold text-[#a23b1c]">
                         Nhạy cảm sức khoẻ
+                      </span>
+                    )}
+                    {a.needsReview && (
+                      <span className="rounded-full bg-[#fff6ec] px-2.5 py-0.5 font-bold text-[#b45a0c]">
+                        Quá 12 tháng
                       </span>
                     )}
                   </div>
@@ -1006,6 +1101,122 @@ export function AdminPage() {
                   </article>
                 );
               })}
+            </div>
+          </section>
+        )}
+
+        {/* TAB 3: CẢNH BÁO LINK HỎNG & BÀI CŨ QUÁ 12 THÁNG */}
+        {tab === "alerts" && (
+          <section className="space-y-5">
+            <div className="flex flex-col gap-3 rounded-3xl border border-black/10 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+              <div className="text-sm">
+                <h2 className="text-base font-extrabold text-deep">
+                  Kiểm tra định kỳ ngày 1 hằng tháng
+                </h2>
+                <p className="mt-0.5 text-xs text-soft">
+                  Đã kiểm tra {health?.totalLinksChecked ?? 0} liên kết
+                  {health?.lastCheckedAt
+                    ? ` · Lần gần nhất: ${new Date(health.lastCheckedAt).toLocaleString("vi-VN")}`
+                    : " · Chưa chạy kiểm tra lần nào"}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={runningHealth}
+                onClick={() => void runHealthCheckNow()}
+                className="rounded-full bg-sun px-4 py-2.5 text-sm font-extrabold text-deep shadow-sm disabled:opacity-60"
+              >
+                {runningHealth ? "Đang kiểm tra HEAD…" : "Kiểm tra link & bài cũ ngay"}
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <h3 className="text-base font-extrabold text-deep">
+                Link hỏng ({health?.brokenLinks.length ?? 0})
+              </h3>
+              {!health || health.brokenLinks.length === 0 ? (
+                <p className="rounded-2xl bg-white p-5 text-sm text-soft">
+                  Không phát hiện liên kết hỏng trong thư viện tài liệu và nội dung bài viết.
+                </p>
+              ) : (
+                health.brokenLinks.map((lnk) => (
+                  <article
+                    key={lnk.id}
+                    className="rounded-2xl border-l-4 border-[#d9822b] bg-white p-4 shadow-sm"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <span className="rounded-full bg-[#fff1ec] px-2.5 py-0.5 font-bold text-[#a23b1c]">
+                        {lnk.statusCode ? `HTTP ${lnk.statusCode}` : "Lỗi kết nối"}
+                      </span>
+                      <span className="rounded-full bg-panel px-2.5 py-0.5 font-semibold text-deep">
+                        {lnk.sourceType === "ref" ? `Thư viện #${lnk.sourceId}` : `Bài: ${lnk.sourceId}`}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-sm font-bold text-deep">{lnk.sourceTitle}</p>
+                    <a
+                      href={lnk.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1 block break-all text-xs font-medium text-leaf underline"
+                    >
+                      {lnk.url}
+                    </a>
+                    {lnk.error && <p className="mt-1 text-xs text-[#a23b1c]">{lnk.error}</p>}
+                    <div className="mt-2.5 flex items-center justify-between text-xs text-soft">
+                      <span>Kiểm tra: {new Date(lnk.checkedAt).toLocaleDateString("vi-VN")}</span>
+                      {lnk.sourceType === "article" && (
+                        <button
+                          type="button"
+                          onClick={() => openArticleBySlug(lnk.sourceId)}
+                          className="rounded-full bg-deep px-3 py-1 font-bold text-white"
+                        >
+                          Sửa bài
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                ))
+              )}
+            </div>
+
+            <div className="space-y-3">
+              <h3 className="text-base font-extrabold text-deep">
+                Bài viết quá 12 tháng chưa cập nhật ({health?.staleArticles.length ?? 0})
+              </h3>
+              {!health || health.staleArticles.length === 0 ? (
+                <p className="rounded-2xl bg-white p-5 text-sm text-soft">
+                  Tất cả bài viết đều đã được cập nhật trong vòng 12 tháng qua.
+                </p>
+              ) : (
+                health.staleArticles.map((st) => (
+                  <article
+                    key={st.slug}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-l-4 border-[#d9822b] bg-white p-4 shadow-sm"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span className="rounded-full bg-[#fff6ec] px-2.5 py-0.5 font-bold text-[#b45a0c]">
+                          {st.monthsOld} tháng trước
+                        </span>
+                        <span className="rounded-full bg-paper px-2.5 py-0.5 font-semibold text-soft">
+                          {TOPICS[st.topic]}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-sm font-extrabold text-deep">{st.title}</p>
+                      <p className="text-xs text-soft">
+                        Cập nhật lần cuối: {new Date(st.updatedAt).toLocaleDateString("vi-VN")}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openArticleBySlug(st.slug)}
+                      className="rounded-full bg-deep px-3.5 py-2 text-xs font-bold text-white"
+                    >
+                      Cập nhật ngay
+                    </button>
+                  </article>
+                ))
+              )}
             </div>
           </section>
         )}

@@ -19,7 +19,7 @@
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "bo3-r2" }],
   "analytics_engine_datasets": [{ "binding": "ANALYTICS", "dataset": "bo3_events" }],
   "ai": { "binding": "AI" },
-  "triggers": { "crons": ["0 */6 * * *", "0 23 * * SUN"] },
+  "triggers": { "crons": ["0 */6 * * *", "0 23 * * SUN", "0 2 1 * *"] },
   "vars": {
     "APP_ENV": "production",
     "SITE_URL": "https://bo3dinhduong.duyvo.win",

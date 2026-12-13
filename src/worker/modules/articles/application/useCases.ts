@@ -3,6 +3,7 @@ import { AppError } from "../../../core/errors";
 import { canShowProductBlock, readingMinutes, type Article } from "../domain/article";
 import type { ArticleRepository } from "./ports";
 import type { VideoQuery } from "../../videos/application/ports";
+import { isArticleStale } from "../../health/domain/linkAudit";
 
 export function toSummary(a: Article): ArticleSummary {
   return {
@@ -17,6 +18,7 @@ export function toAdminArticleDto(a: Article): AdminArticleDto {
     contentHtml: a.contentHtml,
     healthSensitive: a.healthSensitive,
     status: a.status,
+    needsReview: Boolean(a.needsReview) || isArticleStale(a.updatedAt),
   };
 }
 

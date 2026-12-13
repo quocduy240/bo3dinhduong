@@ -31,6 +31,7 @@ export interface AdminArticleDto extends ArticleSummary {
   contentHtml: string;
   healthSensitive: boolean;
   status: ArticleStatus;
+  needsReview: boolean;
 }
 
 export interface ArticleDetail extends ArticleSummary {
@@ -95,6 +96,62 @@ export interface GlossaryTerm {
 export interface Paginated<T> {
   items: T[];
   nextCursor: string | null;
+}
+
+export interface LinkCheckDto {
+  id: number;
+  sourceType: "ref" | "article";
+  sourceId: string;
+  sourceTitle: string;
+  url: string;
+  statusCode: number | null;
+  ok: boolean;
+  error: string;
+  checkedAt: string;
+}
+
+export interface StaleArticleDto {
+  slug: string;
+  title: string;
+  topic: Topic;
+  status: ArticleStatus;
+  updatedAt: string;
+  monthsOld: number;
+}
+
+export interface AdminHealthSummaryDto {
+  brokenLinks: LinkCheckDto[];
+  totalLinksChecked: number;
+  lastCheckedAt: string | null;
+  staleArticles: StaleArticleDto[];
+}
+
+export interface LinkCheckDto {
+  id: number;
+  sourceType: "ref" | "article";
+  sourceId: string;
+  sourceTitle: string;
+  url: string;
+  statusCode: number | null;
+  ok: boolean;
+  error: string;
+  checkedAt: string;
+}
+
+export interface StaleArticleDto {
+  slug: string;
+  title: string;
+  topic: Topic;
+  status: ArticleStatus;
+  updatedAt: string;
+  monthsOld: number;
+}
+
+export interface AdminHealthSummaryDto {
+  brokenLinks: LinkCheckDto[];
+  totalLinksChecked: number;
+  lastCheckedAt: string | null;
+  staleArticles: StaleArticleDto[];
 }
 
 export interface ApiError {

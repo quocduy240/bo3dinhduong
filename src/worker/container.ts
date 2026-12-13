@@ -7,6 +7,8 @@ import { D1UpdateRepository } from "./modules/updates/infrastructure/d1UpdateRep
 import { PubmedSource } from "./modules/updates/infrastructure/pubmedSource";
 import { FallbackWriter, GeminiWriter, WorkersAiWriter } from "./modules/updates/infrastructure/aiWriters";
 import type { AiWriter } from "./modules/updates/application/ports";
+import { D1HealthRepository } from "./modules/health/infrastructure/d1HealthRepository";
+import { FetchLinkProber } from "./modules/health/infrastructure/fetchLinkProber";
 
 /**
  * Composition root: nơi DUY NHẤT nối interface với cài đặt cụ thể.
@@ -22,6 +24,8 @@ export function container(env: Env) {
     updates: new D1UpdateRepository(env.DB),
     repo: new D1UpdateRepository(env.DB),
     source: new PubmedSource(env.NCBI_API_KEY),
+    health: new D1HealthRepository(env.DB),
+    prober: new FetchLinkProber(),
     ai: new FallbackWriter([
       ...(env.GEMINI_API_KEY ? [new GeminiWriter(env.GEMINI_API_KEY, env.GEMINI_MODEL)] : []),
       ...(env.AI ? [new WorkersAiWriter(env.AI, env.WORKERS_AI_MODEL)] : []),
