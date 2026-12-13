@@ -1,0 +1,70 @@
+import { useCallback, useEffect, useState } from "react";
+import { LEVELS } from "../library/LibraryPage";
+import type { EvidenceLevel } from "@shared/contracts";
+
+interface Item {
+  id: number; title: string; authors: string; venue: string; year: number; url: string; kind: string; level: EvidenceLevel;
+  summaryVi: string; updateParagraphVi: string; relatedArticleSlug: string | null; flags: string[];
+}
+
+const KEY = "bo3-admin-token"; // sessionStorage: tự xoá khi đóng trình duyệt
+
+/** Hàng chờ duyệt trên điện thoại: đọc bản nháp AI, sửa nếu cần, bấm Duyệt hoặc Bỏ. */
+export function ReviewQueuePage() {
+  const [token, setToken] = useState(() => sessionStorage.getItem(KEY) ?? "");
+  const [items, setItems] = useState<Item[] | null>(null);
+  const [msg, setMsg] = useState("");
+  const call = useCallback(async <T,>(path: string, init?: RequestInit): Promise<T> => {
+    const r = await fetch(`/api/admin/updates${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((j as { error?: { message?: string } }).error?.message ?? `Lỗi ${r.status}`);
+    return j as T;
+  }, [token]);
+  const load = useCallback(() => call<Item[]>("/queue").then(setItems).catch((e: Error) => setMsg(e.message)), [call]);
+  useEffect(() => { if (token) load(); }, [token, load]);
+
+  if (!token || (msg.includes("quản trị") && !items)) {
+    return (
+      <form className="mx-auto max-w-sm p-6" onSubmit={(e) => { e.preventDefault(); const t = new FormData(e.currentTarget).get("t") as string; sessionStorage.setItem(KEY, t); setMsg(""); setToken(t); }}>
+        <h1 className="text-2xl font-extrabold text-deep">Duyệt nội dung</h1>
+        <input name="t" type="password" autoComplete="current-password" placeholder="Mã quản trị" className="mt-4 w-full rounded-2xl border px-4 py-3" />
+        <button className="mt-3 w-full rounded-full bg-deep py-3 font-bold text-white">Vào</button>
+        {msg && <p className="mt-3 text-sm text-red-700">{msg}</p>}
+      </form>
+    );
+  }
+  const decide = async (it: Item, action: "approve" | "reject") => {
+    try {
+      await call(`/queue/${it.id}`, { method: "POST", body: JSON.stringify({ action, summaryVi: it.summaryVi, updateParagraphVi: it.updateParagraphVi, relatedArticleSlug: it.relatedArticleSlug }) });
+      setItems((xs) => xs?.filter((x) => x.id !== it.id) ?? null);
+      setMsg(action === "approve" ? "Đã duyệt và đăng." : "Đã bỏ.");
+    } catch (e) { setMsg((e as Error).message); }
+  };
+  const edit = (id: number, patch: Partial<Item>) => setItems((xs) => xs?.map((x) => (x.id === id ? { ...x, ...patch } : x)) ?? null);
+  return (
+    <main className="mx-auto max-w-2xl px-4 py-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-extrabold text-deep">Hàng chờ duyệt ({items?.length ?? 0})</h1>
+        <button onClick={() => call("/run", { method: "POST" }).then(load).catch((e: Error) => setMsg(e.message))} className="rounded-full border px-3 py-1.5 text-sm">Tìm nghiên cứu mới</button>
+      </div>
+      {msg && <p className="mt-2 rounded-xl bg-panel p-2 text-sm">{msg}</p>}
+      {items?.length === 0 && <p className="mt-6 text-soft">Không có mục nào chờ duyệt.</p>}
+      {items?.map((it) => (
+        <article key={it.id} className="mt-5 rounded-3xl border bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap gap-1.5 text-xs"><span className="rounded-full px-2 py-0.5 text-white" style={{ background: LEVELS[it.level][1] }}>{LEVELS[it.level][0]}</span><span className="rounded-full bg-panel px-2 py-0.5">{it.kind}</span><span className="rounded-full bg-panel px-2 py-0.5">{it.year}</span></div>
+          <a href={it.url} target="_blank" rel="noopener" className="mt-2 block font-bold text-deep underline">{it.title}</a>
+          <p className="text-xs text-soft">{it.authors} · {it.venue}</p>
+          {it.flags.length > 0 && <ul className="mt-2 rounded-xl bg-[#fff1ec] p-2 text-sm text-[#a23b1c]">{it.flags.map((f) => <li key={f}>⚠ {f}</li>)}</ul>}
+          <label className="mt-3 block text-sm font-bold">Tóm tắt cho Thư viện</label>
+          <textarea value={it.summaryVi} onChange={(e) => edit(it.id, { summaryVi: e.target.value })} rows={3} className="mt-1 w-full rounded-xl border p-2 text-[15px]" />
+          <label className="mt-2 block text-sm font-bold">Đoạn "Cập nhật mới" chèn vào bài: {it.relatedArticleSlug ?? "(không chèn)"}</label>
+          <textarea value={it.updateParagraphVi} onChange={(e) => edit(it.id, { updateParagraphVi: e.target.value })} rows={4} className="mt-1 w-full rounded-xl border p-2 text-[15px]" />
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button onClick={() => decide(it, "reject")} className="rounded-full border py-3 font-bold">Bỏ</button>
+            <button onClick={() => decide(it, "approve")} className="rounded-full bg-deep py-3 font-bold text-white">Duyệt và đăng</button>
+          </div>
+        </article>
+      ))}
+    </main>
+  );
+}

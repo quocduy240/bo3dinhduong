@@ -1,0 +1,3 @@
+{ "name": "Bộ 3 dinh dưỡng xanh", "short_name": "Bộ 3", "lang": "vi", "start_url": "/", "display": "standalone",
+  "background_color": "#f7faf5", "theme_color": "#16452a",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }] }

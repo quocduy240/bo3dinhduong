@@ -1,0 +1,38 @@
+// Cloudflare Workers: 1 Worker phục vụ cả API (/api/*) và giao diện React (static assets)
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bo3",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/media/*", "/sitemap.xml", "/robots.txt", "/embed.js", "/bai-viet/*"]
+  },
+  "routes": [{ "pattern": "bo3dinhduong.duyvo.win", "custom_domain": true }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "bo3-db", "database_id": "3307cf22-a86f-45d1-8c13-135a7e7a6c2f", "migrations_dir": "migrations" }
+  ],
+  "kv_namespaces": [{ "binding": "CACHE", "id": "c9f66bad42704b929cb7558258336930" }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "bo3-r2" }],
+  "analytics_engine_datasets": [{ "binding": "ANALYTICS", "dataset": "bo3_events" }],
+  "ai": { "binding": "AI" },
+  "triggers": { "crons": ["0 */6 * * *", "0 23 * * 0"] },
+  "vars": {
+    "APP_ENV": "production",
+    "SITE_URL": "https://bo3dinhduong.duyvo.win",
+    "STORE_URL": "https://thucduongphuctho.net",
+    "EMBED_ALLOWED_ORIGINS": "https://thucduongphuctho.net,https://*.myharavan.com",
+    "YT_CHANNEL_ID": "UCcEmchdHUm_ujd-gYwiUgLQ",
+    "YT_AUTO_PUBLISH": "true",
+    "YT_KEYWORDS_TAO": "tảo,spirulina,chlorella,tảo xoắn",
+    "YT_KEYWORDS_CO": "cỏ lúa mì,wheat grass,wheatgrass",
+    "YT_KEYWORDS_GREENS": "siêu thực phẩm,superfood,greens,bộ 3,bộ ba",
+    "YT_BLOCK_NEAR_PRODUCT": "bệnh,tiểu đường,ung thư,gan,thận,huyết áp,tai biến,chữa",
+    "GEMINI_MODEL": "gemini-flash-latest",
+    "WORKERS_AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+  }
+  // Secret (không ghi ở đây): wrangler secret put ADMIN_TOKEN ; GEMINI_API_KEY (Google AI Studio, miễn phí) ; tuỳ chọn: NCBI_API_KEY, YT_API_KEY
+}

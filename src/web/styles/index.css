@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  --color-deep: #16452a;
+  --color-leaf: #3a8a27;
+  --color-sun: #f4c531;
+  --color-sea: #2b7a8a;
+  --color-paper: #f7faf5;
+  --color-panel: #eef6ea;
+  --color-ink: #1b2a1e;
+  --color-soft: #5d6f60;
+}
+
+:root { --soft: var(--color-soft); --leaf: var(--color-leaf); --sun: var(--color-sun); --panel: var(--color-panel); --deep: var(--color-deep); --line: rgb(0 0 0 / .1); }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 72px; }
+body { @apply bg-paper text-ink font-sans antialiased; }
+:focus-visible { outline: 3px solid var(--color-sun); outline-offset: 2px; }
+
+/* Nội dung bài viết lưu trong D1 dùng các class này (giữ đồng nhất với bản xem trước) */
+.prose-bo3 { @apply text-[17px] leading-[1.75]; }
+.prose-bo3 h2 { @apply text-2xl font-extrabold text-deep mt-10 mb-3 leading-snug; }
+.prose-bo3 h3 { @apply text-lg font-bold mt-6 mb-2; }
+.prose-bo3 p, .prose-bo3 ul, .prose-bo3 ol { @apply my-4; }
+.prose-bo3 ul { @apply list-disc pl-6; } .prose-bo3 ol { @apply list-decimal pl-6; }
+.prose-bo3 a { @apply text-leaf font-semibold underline underline-offset-2; }
+.prose-bo3 figure { @apply my-6; } .prose-bo3 figcaption { @apply text-sm text-soft mt-2; }
+.prose-bo3 svg { @apply w-full h-auto; } .prose-bo3 img { @apply max-w-full h-auto; } .prose-bo3 { overflow-wrap: anywhere; }
+.prose-bo3 .sum { @apply bg-panel rounded-2xl p-5 my-6; } .prose-bo3 .sum > b { @apply block text-deep mb-1; }
+.prose-bo3 .ev { @apply border-l-4 border-leaf bg-white rounded-xl p-4 my-5 shadow-sm; }
+.prose-bo3 .ev .lv { @apply text-xs font-bold uppercase tracking-wide text-leaf mb-1; }
+.prose-bo3 .warn { @apply border-l-4 border-[#d9822b] bg-[#fff6ec] rounded-xl p-4 my-5; }
+.prose-bo3 .duy { @apply bg-deep text-white rounded-2xl p-5 my-8; } .prose-bo3 .duy a { @apply text-[#cfe5d0]; }
+.prose-bo3 .duy .vl { @apply flex flex-col gap-2; }
+.prose-bo3 .tbl { @apply overflow-x-auto my-5 -mx-4 px-4; }
+.prose-bo3 table { @apply w-full text-[15px] border-collapse min-w-[560px]; }
+.prose-bo3 th, .prose-bo3 td { @apply border-b border-black/10 p-2.5 text-left align-top; }
+.prose-bo3 th { @apply bg-panel font-bold; }
+.prose-bo3 .refs { @apply text-sm text-soft; }
+.prose-bo3 .anat { @apply grid gap-5 md:grid-cols-[300px_1fr] items-start my-6; }
+.prose-bo3 .anat .ph { @apply relative rounded-2xl overflow-hidden shadow-lg; }
+.prose-bo3 .anat .ph img { @apply block w-full h-auto; }
+.prose-bo3 .anat .ph b { @apply absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-sun text-deep text-xs grid place-items-center ring-[3px] ring-deep/85; }
+.prose-bo3 .anat ol { @apply list-none p-0 m-0 [counter-reset:a]; }
+.prose-bo3 .anat li { @apply relative pl-10 pb-3 [counter-increment:a]; }
+.prose-bo3 .anat li::before { content: counter(a); @apply absolute left-0 top-0 w-7 h-7 rounded-full bg-sun text-deep font-extrabold text-xs grid place-items-center; }
+.prose-bo3 .anat li strong { @apply block; }
+.prose-bo3 .lvl { @apply grid grid-cols-[1.4fr_1fr] gap-4 items-center my-2; }
+.prose-bo3 .lvl .t { @apply h-3 rounded-full bg-black/10 overflow-hidden; } .prose-bo3 .lvl .t i { @apply block h-full bg-sun; }
+.gl { border-bottom: 1.5px dotted currentColor; cursor: help; }
+.ssr-article { @apply max-w-3xl mx-auto p-5; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.prose-bo3 .grp, .prose-bo3 .rec { @apply grid gap-3 sm:grid-cols-2 my-4; }
+.prose-bo3 .grp > div, .prose-bo3 .rec > div { @apply bg-panel rounded-2xl p-4; }
+.prose-bo3 .grp b, .prose-bo3 .rec b { @apply block text-leaf mb-1; }
+.prose-bo3 .day { @apply grid grid-cols-[110px_1fr] border border-black/10 rounded-2xl overflow-hidden my-4; }
+.prose-bo3 .day > div { @apply p-3 border-b border-black/10; } .prose-bo3 .day > div:nth-child(odd) { @apply bg-panel font-bold; }
+.prose-bo3 .stack { @apply flex h-9 rounded-xl overflow-hidden my-2; }
+.prose-bo3 .stack i { @apply flex items-center justify-center text-white not-italic text-xs font-bold whitespace-nowrap; }
+.prose-bo3 .keys { @apply flex flex-wrap gap-3 text-sm text-soft; }
+.prose-bo3 .lvl small { @apply block text-soft text-sm font-normal; }

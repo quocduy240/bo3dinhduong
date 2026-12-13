@@ -1,0 +1,30 @@
+import { createBrowserRouter } from "react-router";
+import { lazy, Suspense, type ReactNode } from "react";
+import { Layout } from "./Layout";
+import { HomePage } from "../features/home/HomePage";
+
+// Tách mã theo trang: trang chủ tải ngay, các trang khác tải khi cần
+const ArticlePage = lazy(() => import("../features/articles/ArticlePage").then((m) => ({ default: m.ArticlePage })));
+const KnowledgePage = lazy(() => import("../features/knowledge/KnowledgePage").then((m) => ({ default: m.KnowledgePage })));
+const LibraryPage = lazy(() => import("../features/library/LibraryPage").then((m) => ({ default: m.LibraryPage })));
+const VideosPage = lazy(() => import("../features/videos/VideosPage").then((m) => ({ default: m.VideosPage })));
+const ReviewQueuePage = lazy(() => import("../features/admin/ReviewQueuePage").then((m) => ({ default: m.ReviewQueuePage })));
+const EmbedArticle = lazy(() => import("../features/articles/EmbedArticle").then((m) => ({ default: m.EmbedArticle })));
+
+const s = (el: ReactNode) => <Suspense fallback={<div className="p-6 text-soft">Đang tải…</div>}>{el}</Suspense>;
+
+export const router = createBrowserRouter([
+  { path: "/embed/bai-viet/:slug", element: s(<EmbedArticle />) },
+  { path: "/admin/hang-cho", element: s(<ReviewQueuePage />) },
+  {
+    element: <Layout />,
+    children: [
+      { index: true, element: <HomePage /> },
+      { path: "bai-viet/:slug", element: s(<ArticlePage />) },
+      { path: "kien-thuc", element: s(<KnowledgePage />) },
+      { path: "thu-vien-tai-lieu", element: s(<LibraryPage />) },
+      { path: "video", element: s(<VideosPage />) },
+      { path: "*", element: <p className="mx-auto max-w-3xl p-8">Không tìm thấy trang.</p> },
+    ],
+  },
+]);

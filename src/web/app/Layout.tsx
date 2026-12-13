@@ -1,0 +1,54 @@
+import { NavLink, Outlet, Link, useLocation } from "react-router";
+import { useEffect, useState } from "react";
+import { ConsultButton } from "../shared/ui/ConsultButton";
+import { SearchDialog } from "../features/search/SearchDialog";
+
+const tabs = [
+  ["/", "Trang chủ", "M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"],
+  ["/kien-thuc", "Kiến thức", "M4 5h7v14H4zM13 5h7v14h-7z"],
+  ["/video", "Video", "M4 6h12v12H4zM16 10l5-3v10l-5-3z"],
+  ["/thu-vien-tai-lieu", "Tài liệu", "M6 3h9l4 4v14H6zM14 3v5h5"],
+] as const;
+
+export function Layout() {
+  const { pathname } = useLocation();
+  const [search, setSearch] = useState(false);
+  useEffect(() => { scrollTo({ top: 0 }); }, [pathname]);
+  return (
+    <div className="min-h-dvh pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-0">
+      <header className="sticky top-0 z-30 border-b border-black/5 bg-paper/90 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
+          <Link to="/" className="flex items-center gap-2 font-extrabold text-deep"><img src="/icon.svg" alt="" width="28" height="28" />Bộ 3 dinh dưỡng</Link>
+          <nav className="ml-6 hidden gap-5 text-sm font-semibold md:flex">
+            {tabs.map(([to, label]) => <NavLink key={to} to={to} end className={({ isActive }) => (isActive ? "text-leaf" : "text-soft hover:text-ink")}>{label}</NavLink>)}
+          </nav>
+          <button onClick={() => setSearch(true)} className="ml-auto rounded-full p-2 text-soft hover:bg-black/5" aria-label="Tìm kiếm">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+          </button>
+          <span className="hidden md:block"><ConsultButton medium="header" label="Tư vấn" className="!py-2" /></span>
+        </div>
+      </header>
+
+      <Outlet />
+
+      <footer className="mx-auto mt-16 max-w-6xl px-4 py-10 text-sm text-soft">
+        <p><b className="text-ink">Vì sao Duy Vo chia sẻ:</b> Duy Vo dùng bộ 3 thường xuyên nên nghiên cứu kỹ để chia sẻ với quý bà con cô bác. Bà con hãy tìm hiểu chi tiết và hỏi ý kiến bác sĩ khi cần trước khi quyết định mua dùng.</p>
+        <p className="mt-3"><b className="text-ink">Miễn trừ trách nhiệm:</b> nội dung là chia sẻ kinh nghiệm cá nhân và tổng hợp từ tài liệu công khai, không phải lời khuyên y khoa, không cam kết hiệu quả. Sản phẩm là thực phẩm bổ sung, không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh.</p>
+        <p className="mt-3">Trang thông tin độc lập, không phải trang chính thức của Micro Ingredients hay Purely Inspired.</p>
+      </footer>
+
+      {/* Điện thoại: nút tư vấn trong tầm ngón cái + thanh điều hướng dưới */}
+      <div className="fixed inset-x-0 bottom-0 z-40 md:hidden">
+        <div className="px-3 pb-2"><ConsultButton medium="sticky-mobile" className="w-full whitespace-nowrap !py-2.5 text-[15px] shadow-lg" /></div>
+        <nav className="grid grid-cols-4 border-t border-black/10 bg-white pb-[env(safe-area-inset-bottom)]">
+          {tabs.map(([to, label, d]) => (
+            <NavLink key={to} to={to} end className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${isActive ? "text-leaf" : "text-soft"}`}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d={d} /></svg>{label}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+      {search && <SearchDialog onClose={() => setSearch(false)} />}
+    </div>
+  );
+}

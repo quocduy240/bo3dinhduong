@@ -1,0 +1,52 @@
+import { useEffect, type RefObject } from "react";
+import type { GlossaryTerm } from "@shared/contracts";
+import { createRoot } from "react-dom/client";
+import { createElement } from "react";
+import { LiteYouTube } from "../ui/LiteYouTube";
+
+/**
+ * Làm giàu nội dung bài lấy từ D1 sau khi hiển thị:
+ * 1) gắn chú thích từ điển cho lần xuất hiện đầu của mỗi thuật ngữ (chạm để xem, không rời trang)
+ * 2) biến <figure class="vid" data-yt> thành video phát tại chỗ
+ * 3) liên kết ngoài mở tab mới
+ */
+export function useArticleEnhancer(ref: RefObject<HTMLElement | null>, html: string | undefined, glossary: GlossaryTerm[] | undefined) {
+  useEffect(() => {
+    const root = ref.current;
+    if (!root || !html) return;
+    const roots: ReturnType<typeof createRoot>[] = [];
+    root.querySelectorAll<HTMLElement>("figure.vid[data-yt]").forEach((f) => {
+      const host = document.createElement("div");
+      f.prepend(host);
+      const r = createRoot(host);
+      r.render(createElement(LiteYouTube, { id: f.dataset.yt!, title: f.dataset.title ?? "Video Duy Vo", start: Number(f.dataset.start) || 0 }));
+      roots.push(r);
+    });
+    root.querySelectorAll<HTMLAnchorElement>('a[href^="http"]').forEach((a) => {
+      if (a.hostname !== location.hostname) { a.target = "_blank"; a.rel = "noopener"; }
+    });
+    if (glossary?.length) {
+      const used = new Set<string>();
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode: (n) => n.parentElement?.closest("a,h1,h2,h3,figcaption,svg,table,.refs,.gl,button") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+      });
+      const nodes: Text[] = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+      for (let node of nodes) {
+        for (const { term, definition } of glossary) {
+          if (used.has(term) || !node.parentNode) continue;
+          const i = node.data.indexOf(term);
+          if (i < 0) continue;
+          const hit = node.splitText(i);
+          const rest = hit.splitText(term.length);
+          const abbr = document.createElement("abbr");
+          abbr.className = "gl"; abbr.title = definition; abbr.tabIndex = 0; abbr.textContent = term;
+          hit.replaceWith(abbr);
+          used.add(term);
+          node = rest;
+        }
+      }
+    }
+    return () => roots.forEach((r) => setTimeout(() => r.unmount()));
+  }, [ref, html, glossary]);
+}
