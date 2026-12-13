@@ -11,11 +11,13 @@ const VideosPage = lazy(() => import("../features/videos/VideosPage").then((m) =
 const AdminPage = lazy(() => import("../features/admin/AdminPage").then((m) => ({ default: m.AdminPage })));
 const ReviewQueuePage = lazy(() => import("../features/admin/ReviewQueuePage").then((m) => ({ default: m.ReviewQueuePage })));
 const EmbedArticle = lazy(() => import("../features/articles/EmbedArticle").then((m) => ({ default: m.EmbedArticle })));
+const EmbedProduct = lazy(() => import("../features/embed/EmbedProduct").then((m) => ({ default: m.EmbedProduct })));
 
 const s = (el: ReactNode) => <Suspense fallback={<div className="p-6 text-soft">Đang tải…</div>}>{el}</Suspense>;
 
 export const router = createBrowserRouter([
   { path: "/embed/bai-viet/:slug", element: s(<EmbedArticle />) },
+  { path: "/embed/san-pham/:key", element: s(<EmbedProduct />) },
   { path: "/admin", element: s(<AdminPage />) },
   { path: "/admin/hang-cho", element: s(<ReviewQueuePage />) },
   {
