@@ -34,10 +34,79 @@ export async function prerenderArticle(c: Context<AppBindings>) {
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
   return new HTMLRewriter()
+    .on('meta[name="description"]', { element: (el) => { el.remove(); } })
     .on("title", { element: (el) => { el.setInnerContent(`${a.title} | Bộ 3 dinh dưỡng`); } })
     .on("head", { element: (el) => { el.append(head, { html: true }); } })
     .on("div#root", { element: (el) => {
       el.setInnerContent(`<main class="ssr-article prose-bo3"><h1>${esc(a.title)}</h1>${a.contentHtml}</main>`, { html: true });
     } })
+    .transform(shell);
+}
+
+type StaticPage = { title: string; description: string; h1: string; intro: string; type: "WebSite" | "CollectionPage" | "WebPage" };
+
+/** Thông tin SEO cho các trang tĩnh của React (trang chủ, bản đồ kiến thức, thư viện, video). */
+export const STATIC_PAGES: Record<string, StaticPage> = {
+  "/": {
+    title: "Bộ 3 dinh dưỡng xanh | Tảo Spirulina Chlorella, cỏ lúa mì non, Organic Greens",
+    description: "Chuyên trang kiến thức chuyên sâu về bộ 3 dinh dưỡng xanh: tảo Spirulina Chlorella, cỏ lúa mì non và Organic Greens. Thành phần, tiêu chuẩn chất lượng Mỹ, nghiên cứu, cách dùng. Biên soạn và cá nhân hoá bởi Duy Vo.",
+    h1: "Bộ 3 dinh dưỡng xanh",
+    intro: "Tảo Spirulina Chlorella, cỏ lúa mì non và Organic Greens: phân tích thành phần, cách đọc nhãn thật, mức bằng chứng khoa học và cách dùng hằng ngày.",
+    type: "WebSite",
+  },
+  "/kien-thuc": {
+    title: "Bản đồ kiến thức bộ 3 dinh dưỡng | Bộ 3 dinh dưỡng",
+    description: "Bản đồ chủ đề, lộ trình đọc và từ điển thuật ngữ về tảo, cỏ lúa mì non, Organic Greens và dinh dưỡng thực vật.",
+    h1: "Bản đồ kiến thức",
+    intro: "Các chủ đề, lộ trình đọc theo nhu cầu và từ điển thuật ngữ, liên kết chặt với nhau để đọc sâu mà không cần rời trang.",
+    type: "CollectionPage",
+  },
+  "/thu-vien-tai-lieu": {
+    title: "Thư viện tài liệu: nghiên cứu, sách, tổ chức | Bộ 3 dinh dưỡng",
+    description: "Thư viện nghiên cứu khoa học, sách và tài liệu của các tổ chức uy tín về tảo Spirulina, Chlorella, cỏ lúa mì và rau xanh, có ghi mức bằng chứng.",
+    h1: "Thư viện tài liệu",
+    intro: "Nghiên cứu, sách và tài liệu của nhiều nhà khoa học và tổ chức trên thế giới, lọc theo chủ đề và mức bằng chứng.",
+    type: "CollectionPage",
+  },
+  "/video": {
+    title: "Video Duy Vo về bộ 3 dinh dưỡng | Bộ 3 dinh dưỡng",
+    description: "Video Duy Vo chia sẻ cách dùng thực tế tảo Spirulina Chlorella, cỏ lúa mì non và Organic Greens, tự cập nhật từ kênh YouTube @quocduy2401.",
+    h1: "Video Duy Vo",
+    intro: "Video dùng sản phẩm thật từ kênh YouTube Duy Vo, tự cập nhật khi có video mới.",
+    type: "CollectionPage",
+  },
+};
+
+export async function prerenderStatic(c: Context<AppBindings>) {
+  const path = new URL(c.req.url).pathname.replace(/\/$/, "") || "/";
+  const page = STATIC_PAGES[path];
+  const shell = await c.env.ASSETS.fetch(new Request(new URL("/index.html", c.req.url)));
+  if (!page) return shell;
+  const url = `${c.env.SITE_URL}${path === "/" ? "/" : path}`;
+  const image = `${c.env.SITE_URL}/img/bo3-thuc-te.jpg`;
+  let pillars: { slug: string; title: string; excerpt: string }[] = [];
+  try {
+    pillars = await cached(c.env.CACHE, "seo:pillars", 3600, async () => (await c.env.DB
+      .prepare("SELECT slug, title, excerpt FROM articles WHERE status='published' AND is_pillar=1 ORDER BY updated_at DESC LIMIT 12")
+      .all<{ slug: string; title: string; excerpt: string }>()).results);
+  } catch { /* D1 lỗi vẫn trả trang, chỉ thiếu danh sách bài */ }
+  const site = { "@type": "Organization", name: "Bộ 3 dinh dưỡng", url: c.env.SITE_URL };
+  const ld = page.type === "WebSite"
+    ? { "@context": "https://schema.org", "@type": "WebSite", name: "Bộ 3 dinh dưỡng xanh", url, inLanguage: "vi", description: page.description,
+        publisher: site, author: { "@type": "Person", name: "Duy Vo", url: "https://www.youtube.com/@quocduy2401" } }
+    : { "@context": "https://schema.org", "@type": page.type, name: page.h1, url, inLanguage: "vi", description: page.description, isPartOf: site };
+  const head = `<meta name="description" content="${esc(page.description)}"><link rel="canonical" href="${url}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Bộ 3 dinh dưỡng"><meta property="og:locale" content="vi_VN">
+<meta property="og:title" content="${esc(page.title)}"><meta property="og:description" content="${esc(page.description)}">
+<meta property="og:image" content="${image}"><meta property="og:url" content="${url}"><meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
+  const list = pillars.length
+    ? `<ul>${pillars.map((p) => `<li><a href="/bai-viet/${esc(p.slug)}">${esc(p.title)}</a>: ${esc(p.excerpt)}</li>`).join("")}</ul>` : "";
+  const body = `<main class="ssr-article prose-bo3"><h1>${esc(page.h1)}</h1><p>${esc(page.intro)}</p>${list}</main>`;
+  return new HTMLRewriter()
+    .on('meta[name="description"]', { element: (el) => { el.remove(); } })
+    .on("title", { element: (el) => { el.setInnerContent(page.title); } })
+    .on("head", { element: (el) => { el.append(head, { html: true }); } })
+    .on("div#root", { element: (el) => { el.setInnerContent(body, { html: true }); } })
     .transform(shell);
 }

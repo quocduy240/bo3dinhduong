@@ -17,7 +17,7 @@ AI Studio (sửa code)  ──đẩy 1 chiều──▶  GitHub repo (private)  
 
 ## Bước 0. Đã có sẵn
 
-- Cloudflare (13/12/2026): Worker `bo3`, D1 `bo3-db` (3307cf22-a86f-45d1-8c13-135a7e7a6c2f), KV (c9f66bad42704b929cb7558258336930), R2 `bo3-r2`. Các ID đã điền trong `wrangler.jsonc`.
+- Cloudflare (13/12/2026): Worker `bo3dinhduong`, D1 `bo3-db` (3307cf22-a86f-45d1-8c13-135a7e7a6c2f), KV (c9f66bad42704b929cb7558258336930), R2 `bo3-r2`. Các ID đã điền trong `wrangler.jsonc`.
 - `YT_CHANNEL_ID` = UCcEmchdHUm_ujd-gYwiUgLQ (kênh @quocduy2401).
 
 ## Bước 1. Đưa bộ khung vào AI Studio
@@ -44,7 +44,7 @@ hay file cấu hình riêng của AI Studio ở thư mục gốc nếu không đ
 
 ## Bước 3. Nối Cloudflare với repo (Workers Builds)
 
-Cloudflare Dashboard → **Workers & Pages** → Worker `bo3` → **Settings** → **Build** → **Connect** → chọn GitHub, cài Cloudflare GitHub App cho repo `bo3dinhduong`, rồi điền:
+Cloudflare Dashboard → **Workers & Pages** → Worker `bo3dinhduong` → **Settings** → **Build** → **Connect** → chọn GitHub, cài Cloudflare GitHub App cho repo `bo3dinhduong`, rồi điền:
 
 | Ô | Giá trị |
 |---|---|
@@ -59,11 +59,11 @@ Cloudflare Dashboard → **Workers & Pages** → Worker `bo3` → **Settings** �
 
 `npm run deploy:cf` làm 2 việc theo thứ tự: chạy các migration D1 chưa chạy (tự bỏ qua migration đã chạy), rồi `wrangler deploy` (đọc cấu hình đã build, gắn tên miền `bo3dinhduong.duyvo.win` theo `custom_domain` trong `wrangler.jsonc`, Cloudflare tự cấp HTTPS).
 
-**Cách kiểm tra:** sau khi Connect, Cloudflare tự chạy build lần đầu. Tab **Deployments / Builds** hiện bản build xanh. Bấm vào xem log: có dòng `Migrations ... applied` và `Deployed bo3`.
+**Cách kiểm tra:** sau khi Connect, Cloudflare tự chạy build lần đầu. Tab **Deployments / Builds** hiện bản build xanh. Bấm vào xem log: có dòng `Migrations ... applied` và `Deployed bo3dinhduong`.
 
 ## Bước 4. Thêm mã bí mật cho Worker (trên Dashboard)
 
-Worker `bo3` → **Settings** → **Variables and Secrets** → **Add** → chọn kiểu **Secret**:
+Worker `bo3dinhduong` → **Settings** → **Variables and Secrets** → **Add** → chọn kiểu **Secret**:
 
 | Tên | Giá trị |
 |---|---|
@@ -80,7 +80,7 @@ Worker `bo3` → **Settings** → **Variables and Secrets** → **Add** → ch�
 ## Bước 5. Kiểm tra bản thật
 
 Trên điện thoại:
-1. `https://bo3dinhduong.duyvo.win/api/health` trả `{"ok":true,"env":"production"}`.
+1. `https://bo3dinhduong.duyvo.win/api/health` trả `{"ok":true,...,"checks":{"d1":"ok","kv":"ok"}}` (D1 trống hoặc lỗi sẽ báo `"ok":false` kèm mã 503).
 2. Trang chủ có ảnh thật và nút vàng "Được tư vấn" phía dưới; mở 1 bài thấy "Đọc nhãn thật", video phát tại chỗ; tìm "tao xoan" ra bài tảo.
 3. Chia sẻ link một bài vào Zalo hoặc Facebook: hiện đúng tiêu đề, mô tả, ảnh.
 4. `/admin/hang-cho` nhập `ADMIN_TOKEN` → vào được trang duyệt.
@@ -166,7 +166,7 @@ Cron ngày 1 hằng tháng: HEAD tất cả URL trong refs và trong contentHtml
 
 ## Bước 8. Theo dõi sau khi chạy
 
-- Cloudflare → Workers → bo3 → Logs (đã bật observability): xem lỗi theo `requestId`.
+- Cloudflare → Workers → bo3dinhduong → Logs (đã bật observability): xem lỗi theo `requestId`.
 - Analytics Engine: truy vấn SQL số lượt `consult_click` theo bài, `read_depth` 75–100% để biết bài nào thuyết phục nhất.
 - Mỗi tháng: cập nhật thư viện, kiểm tra bao bì mới của hãng, cập nhật ảnh thật trên R2 (đổi tên file khi thay ảnh để phá cache).
 
@@ -177,7 +177,7 @@ Cron ngày 1 hằng tháng: HEAD tất cả URL trong refs và trong contentHtml
 | Build đỏ ở `tsc` hoặc `vitest` | code AI Studio sai kiểu hoặc làm hỏng test | chép lỗi trong log build vào AI Studio: "Sửa lỗi sau, giữ nguyên kiến trúc" |
 | Build đỏ: `npm ci` lỗi / thiếu `package-lock.json` | AI Studio không đẩy hoặc sửa file lock | yêu cầu AI Studio khôi phục `package-lock.json` từ bộ khung |
 | Deploy đỏ: `Authentication error` / `not authorized` ở bước `d1 migrations` | token build thiếu quyền D1 Edit | sửa token như Bước 3 rồi bấm Retry build |
-| Deploy đỏ: lỗi tên miền / route | tên miền đã gắn cho Worker khác, hoặc token thiếu quyền vùng `duyvo.win` | gỡ tên miền cũ ở Worker kia; hoặc gắn tay ở Worker `bo3` → Settings → Domains & Routes |
+| Deploy đỏ: lỗi tên miền / route | tên miền đã gắn cho Worker khác, hoặc token thiếu quyền vùng `duyvo.win` | gỡ tên miền cũ ở Worker kia; hoặc gắn tay ở Worker `bo3dinhduong` → Settings → Domains & Routes |
 | Deploy đỏ: `Could not find wrangler.jsonc` | code bị lồng trong thư mục con | điền Root directory ở Bước 3 |
 | API trả 500 "Cannot read properties of undefined" | thiếu binding | kiểm tra ID D1/KV/R2 trong `wrangler.jsonc` |
 | Video mới không hiện | cron chạy 6 giờ/lần | chờ, hoặc gọi `POST /api/videos/sync` với ADMIN_TOKEN |

@@ -1,5 +1,5 @@
 /* Service worker: đọc lại bài đã xem khi mất mạng; ảnh và tài nguyên tĩnh cache lâu dài. */
-const STATIC = "bo3-static-v1", PAGES = "bo3-pages-v2";
+const STATIC = "bo3-static-v2", PAGES = "bo3-pages-v2";
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(STATIC).then((c) => c.addAll(["/", "/icon.svg"]))); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => ![STATIC, PAGES].includes(k)).map((k) => caches.delete(k)))));
