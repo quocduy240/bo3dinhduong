@@ -73,3 +73,19 @@ body { @apply bg-paper text-ink font-sans antialiased; }
 .prose-bo3 .stack i { @apply flex items-center justify-center text-white not-italic text-xs font-bold whitespace-nowrap; }
 .prose-bo3 .keys { @apply flex flex-wrap gap-3 text-sm text-soft; }
 .prose-bo3 .lvl small { @apply block text-soft text-sm font-normal; }
+
+/* Ảnh bấm để phóng to */
+.prose-bo3 img.zoomable { cursor: zoom-in; }
+.prose-bo3 figure:has(img.zoomable) figcaption::before { content: "🔍 Chạm ảnh để phóng to. "; font-weight: 600; color: var(--color-leaf); }
+.prose-bo3 .anat .ph:has(img.zoomable)::after { content: "🔍"; @apply absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/90 text-sm shadow pointer-events-none; }
+
+/* Bảng nhiều cột thành thẻ trên điện thoại */
+@media (max-width: 639px) {
+  .prose-bo3 .tbl:has(table.cards) { @apply mx-0 px-0 overflow-visible; }
+  .prose-bo3 table.cards, .prose-bo3 table.cards tbody, .prose-bo3 table.cards tr, .prose-bo3 table.cards td { display: block; width: 100%; min-width: 0; }
+  .prose-bo3 table.cards thead { display: none; }
+  .prose-bo3 table.cards tr { @apply mb-3 rounded-2xl border border-black/10 bg-white p-3 shadow-sm; }
+  .prose-bo3 table.cards td { @apply border-0 px-0 py-1.5; }
+  .prose-bo3 table.cards td:first-child { @apply text-[15px] font-extrabold text-deep pb-2 border-b border-black/10 mb-1; }
+  .prose-bo3 table.cards td[data-label]::before { content: attr(data-label); @apply block text-[11px] font-bold uppercase tracking-wide text-leaf; }
+}

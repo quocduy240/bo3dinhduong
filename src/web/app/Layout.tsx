@@ -40,7 +40,7 @@ export function Layout() {
           <p><b className="text-ink">Tư vấn tại Thực Dưỡng Phúc Thọ</b> (cửa hàng thực dưỡng đã đăng ký với Bộ Công Thương): <a className="font-semibold text-leaf underline" href={consultUrl("footer")} target="_blank" rel="noopener">thucduongphuctho.net</a></p>
           <div className="mt-2"><ConsultPhones medium="footer" tone="light" /></div>
         </div>
-        <p className="mt-3">Trang thông tin độc lập, không phải trang chính thức của Micro Ingredients, Purely Inspired hay NOW Foods.</p>
+        <p className="mt-3">Trang thông tin độc lập, không phải trang chính thức của Micro Ingredients, Purely Inspired hay NOW Foods. <Link to="/cach-bien-soan" className="font-semibold text-leaf underline">Cách Duy Vo biên soạn</Link></p>
       </footer>
 
       {/* Điện thoại: nút tư vấn trong tầm ngón cái + thanh điều hướng dưới */}

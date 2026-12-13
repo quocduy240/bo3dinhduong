@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import type { ArticleDetail, GlossaryTerm } from "@shared/contracts";
 import { TOPICS } from "@shared/contracts";
@@ -9,6 +9,8 @@ import { useReadingProgress } from "../../shared/hooks/useReadingProgress";
 import { ProductConsultBlock } from "../../shared/ui/ProductConsultBlock";
 import { LiteYouTube } from "../../shared/ui/LiteYouTube";
 import { ArticleCard } from "./ArticleCard";
+import { ImageViewer, type ViewerImage } from "../../shared/ui/ImageViewer";
+import { AuthorBox } from "../../shared/ui/AuthorBox";
 
 export function ArticlePage({ embed = false }: { embed?: boolean }) {
   const { slug = "" } = useParams();
@@ -18,6 +20,42 @@ export function ArticlePage({ embed = false }: { embed?: boolean }) {
   const progress = useReadingProgress(slug);
   useSeo(a?.title ?? "", a?.excerpt);
   useArticleEnhancer(body, a?.contentHtml, glossary);
+  const [images, setImages] = useState<ViewerImage[]>([]);
+  const [viewer, setViewer] = useState<number | null>(null);
+  const [tocOpen, setTocOpen] = useState(false);
+
+  // Ảnh trong bài: bấm để xem toàn màn hình (đọc rõ nhãn thật)
+  useEffect(() => {
+    const root = body.current;
+    if (!root || !a) return;
+    const els = [...root.querySelectorAll<HTMLImageElement>("img")].filter((i) => !i.closest("figure.vid, a"));
+    setImages(els.map((i) => ({ src: i.getAttribute("src") ?? "", alt: i.alt })));
+    const offs = els.map((el, idx) => {
+      el.classList.add("zoomable"); el.tabIndex = 0; el.setAttribute("role", "button");
+      el.setAttribute("aria-label", `Phóng to ảnh: ${el.alt}`);
+      const open = () => setViewer(idx);
+      const key = (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
+      el.addEventListener("click", open); el.addEventListener("keydown", key);
+      return () => { el.removeEventListener("click", open); el.removeEventListener("keydown", key); };
+    });
+    // Bảng: gắn nhãn cột cho từng ô để trên điện thoại hiển thị thành thẻ
+    root.querySelectorAll<HTMLTableElement>(".tbl table").forEach((t) => {
+      const heads = [...t.querySelectorAll("thead th")].map((th) => th.textContent?.trim() ?? "");
+      if (heads.length < 3) return;
+      t.classList.add("cards");
+      t.querySelectorAll("tbody tr").forEach((tr) => {
+        let col = 0;
+        tr.querySelectorAll<HTMLTableCellElement>("td,th").forEach((td) => {
+          const span = td.colSpan || 1;
+          const label = heads.slice(col, col + span).filter(Boolean).join(" · ");
+          if (col > 0 && label) td.dataset.label = label;
+          col += span;
+        });
+      });
+    });
+    return () => offs.forEach((f) => f());
+  }, [a]);
+
   const toc = useMemo(() => [...(a?.contentHtml.matchAll(/<h2 id="([^"]+)">(.*?)<\/h2>/g) ?? [])].map((m) => ({ id: m[1]!, text: m[2]!.replace(/<[^>]+>/g, "") })), [a]);
 
   if (error) return <p className="mx-auto max-w-3xl p-6">Không tìm thấy bài viết. <Link className="text-leaf underline" to="/kien-thuc">Xem bản đồ kiến thức</Link></p>;
@@ -31,7 +69,7 @@ export function ArticlePage({ embed = false }: { embed?: boolean }) {
           <p className="text-xs font-bold uppercase tracking-wide text-leaf">{TOPICS[a.topic]}{a.isPillar ? " · Bài trụ cột" : ""}</p>
           <h1 className="mt-2 text-3xl font-extrabold leading-tight text-deep sm:text-4xl">{a.title}</h1>
           <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-soft">
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-deep font-extrabold text-white">DV</span>
+            <img src="/media/img/duy-vo-chan-dung.jpg" alt="Duy Vo" width="36" height="36" className="h-9 w-9 rounded-full object-cover" />
             <span>Biên soạn và cá nhân hoá bởi <b className="text-ink">Duy Vo</b></span>
             <span>Cập nhật {new Date(a.updatedAt).toLocaleDateString("vi-VN")}</span><span>{a.readingMinutes} phút đọc</span>
           </div>
@@ -54,6 +92,7 @@ export function ArticlePage({ embed = false }: { embed?: boolean }) {
               <div className="grid gap-4 sm:grid-cols-2">{a.videos.map((v) => <LiteYouTube key={v.youtubeId} id={v.youtubeId} title={v.title} start={v.startSeconds} />)}</div>
             </section>
           )}
+          {!embed && <AuthorBox updatedAt={a.updatedAt} />}
           <section className="mt-10">
             <h2 className="mb-3 text-xl font-extrabold text-deep">Đọc tiếp trong chuỗi bộ 3</h2>
             <div className="grid gap-3 sm:grid-cols-2">{a.related.map((r) => <ArticleCard key={r.slug} a={r} />)}</div>
@@ -66,6 +105,27 @@ export function ArticlePage({ embed = false }: { embed?: boolean }) {
           </nav></aside>
         )}
       </div>
+      {!embed && toc.length > 2 && (
+        <>
+          <button onClick={() => setTocOpen(true)} aria-label="Mục lục bài viết"
+            className="fixed bottom-[126px] right-3 z-30 flex items-center gap-1.5 rounded-full bg-deep px-4 py-2.5 text-sm font-bold text-white shadow-lg lg:hidden">
+            <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M4 6h16M4 12h16M4 18h10" /></svg>Mục lục
+          </button>
+          {tocOpen && (
+            <div className="fixed inset-0 z-50 bg-black/40 lg:hidden" onClick={() => setTocOpen(false)}>
+              <nav onClick={(e) => e.stopPropagation()} className="absolute inset-x-0 bottom-0 max-h-[75vh] overflow-y-auto rounded-t-3xl bg-white p-5 pb-[calc(env(safe-area-inset-bottom)+20px)]">
+                <div className="mb-3 flex items-center justify-between"><b className="text-lg text-deep">Trong bài này</b>
+                  <button onClick={() => setTocOpen(false)} aria-label="Đóng" className="grid h-9 w-9 place-items-center rounded-full bg-panel">✕</button></div>
+                {toc.map((t, i) => (
+                  <a key={t.id} href={`#${t.id}`} onClick={() => setTocOpen(false)} className="flex gap-3 border-b border-black/5 py-3 text-[15px] text-ink">
+                    <span className="w-6 shrink-0 font-bold text-leaf">{i + 1}</span>{t.text}</a>
+                ))}
+              </nav>
+            </div>
+          )}
+        </>
+      )}
+      {viewer !== null && images.length > 0 && <ImageViewer images={images} index={viewer} onIndex={setViewer} onClose={() => setViewer(null)} />}
     </>
   );
 }

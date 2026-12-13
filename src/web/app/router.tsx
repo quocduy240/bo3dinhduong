@@ -7,6 +7,7 @@ import { HomePage } from "../features/home/HomePage";
 const ArticlePage = lazy(() => import("../features/articles/ArticlePage").then((m) => ({ default: m.ArticlePage })));
 const KnowledgePage = lazy(() => import("../features/knowledge/KnowledgePage").then((m) => ({ default: m.KnowledgePage })));
 const LibraryPage = lazy(() => import("../features/library/LibraryPage").then((m) => ({ default: m.LibraryPage })));
+const EditorialPage = lazy(() => import("../features/editorial/EditorialPage").then((m) => ({ default: m.EditorialPage })));
 const VideosPage = lazy(() => import("../features/videos/VideosPage").then((m) => ({ default: m.VideosPage })));
 const AdminPage = lazy(() => import("../features/admin/AdminPage").then((m) => ({ default: m.AdminPage })));
 const ReviewQueuePage = lazy(() => import("../features/admin/ReviewQueuePage").then((m) => ({ default: m.ReviewQueuePage })));
@@ -28,6 +29,7 @@ export const router = createBrowserRouter([
       { path: "kien-thuc", element: s(<KnowledgePage />) },
       { path: "thu-vien-tai-lieu", element: s(<LibraryPage />) },
       { path: "video", element: s(<VideosPage />) },
+      { path: "cach-bien-soan", element: s(<EditorialPage />) },
       { path: "*", element: <p className="mx-auto max-w-3xl p-8">Không tìm thấy trang.</p> },
     ],
   },

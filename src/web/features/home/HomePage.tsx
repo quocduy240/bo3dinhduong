@@ -6,6 +6,7 @@ import { TrustStrip } from "../../shared/ui/TrustStrip";
 import { ConsultButton } from "../../shared/ui/ConsultButton";
 import { LiteYouTube } from "../../shared/ui/LiteYouTube";
 import { ArticleCard } from "../articles/ArticleCard";
+import { FAQ } from "@shared/faq";
 
 const products = [
   { slug: "spirulina-chlorella", img: "/media/img/tao-spirulina-chlorella-that.jpg", name: "Tảo Spirulina Chlorella", role: "Đạm thực vật, diệp lục", note: "720 viên · 50/50 · phá vách" },
@@ -39,10 +40,11 @@ export function HomePage() {
 
       <section className="mx-auto max-w-6xl px-4 py-10">
         <h2 className="text-2xl font-extrabold text-deep">Ba sản phẩm, ba vai trò bổ trợ</h2>
-        <div className="mt-5 grid gap-4 sm:grid-cols-3">
+        <p className="mt-1 text-sm text-soft sm:hidden">Vuốt ngang để xem cả 3 →</p>
+        <div className="-mx-4 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0">
           {products.map((p) => (
-            <Link key={p.slug} to={`/bai-viet/${p.slug}`} className="group overflow-hidden rounded-3xl border border-black/10 bg-white transition hover:-translate-y-1 hover:shadow-lg">
-              <img src={p.img} alt={`Ảnh thật ${p.name}`} loading="lazy" className="aspect-[4/5] w-full object-cover" />
+            <Link key={p.slug} to={`/bai-viet/${p.slug}`} className="group w-[72%] shrink-0 snap-start overflow-hidden rounded-3xl border border-black/10 bg-white transition hover:-translate-y-1 hover:shadow-lg sm:w-auto">
+              <img src={p.img} alt={`Ảnh thật ${p.name}`} loading="lazy" className="aspect-square w-full object-cover sm:aspect-[4/5]" />
               <div className="p-4"><b className="block text-lg text-deep">{p.name}</b><span className="text-sm text-leaf">{p.role}</span><span className="block text-xs text-soft">{p.note}</span>
                 <span className="mt-2 inline-block text-sm font-bold text-deep group-hover:text-leaf">Đọc cẩm nang →</span></div>
             </Link>
@@ -56,6 +58,32 @@ export function HomePage() {
           <span><b className="block text-lg text-deep">Hướng dẫn dùng bộ 3 mỗi ngày</b><span className="text-sm text-soft">Liều, cách pha ly xanh 350 ml, giờ uống sau bữa ăn và lịch làm quen tuần đầu.</span></span>
           <span className="ml-auto font-bold text-leaf">→</span>
         </Link>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 py-10">
+        <h2 className="text-2xl font-extrabold text-deep">Kiểm tra hàng thật trong 30 giây</h2>
+        <p className="mt-1 text-soft">Hãng đổi bao bì thường xuyên để chống hàng giả. Khi nhận hàng, đối chiếu 5 điểm sau với ảnh thật Duy Vo chụp.</p>
+        <div className="mt-5 grid gap-5 md:grid-cols-[1fr_1.2fr] md:items-start">
+          <Link to="/bai-viet/spirulina-chlorella#hai-mau-bao-bi" className="grid grid-cols-2 gap-2">
+            <figure><img src="/media/img/tao-mi-mau-cu-truoc.jpg" alt="Tảo Micro Ingredients mẫu cũ" width="560" height="939" loading="lazy" className="aspect-[3/4] w-full rounded-2xl object-cover" /><figcaption className="mt-1 text-center text-xs text-soft">Tảo: mẫu cũ</figcaption></figure>
+            <figure><img src="/media/img/tao-mi-mau-moi-truoc.jpg" alt="Tảo Micro Ingredients mẫu mới" width="560" height="876" loading="lazy" className="aspect-[3/4] w-full rounded-2xl object-cover" /><figcaption className="mt-1 text-center text-xs text-soft">Tảo: mẫu mới</figcaption></figure>
+          </Link>
+          <ol className="space-y-3">
+            {[
+              ["Mẫu bao bì khớp ảnh thật", "Logo, màu, kiểu chữ giống ảnh mẫu cũ hoặc mẫu mới. Chữ in sắc nét, không mờ, không lệch màu."],
+              ["Dấu USDA Organic và tên tổ chức chứng nhận", "Mặt sau ghi rõ tổ chức chứng nhận: tảo Micro Ingredients là Organic Certifiers, Organic Greens là CCOF, NOW Spirulina là QAI."],
+              ["Bảng Supplement Facts đầy đủ", "Khối lượng và số lần dùng khớp nhau: tảo 6 viên × 120 lần, Greens 10 g × 24 hoặc 30 lần."],
+              ["Số lô và hạn dùng in phun", "Dạng LOT#… EXP: tháng/năm, in trực tiếp trên bao bì, không dán đè."],
+              ["Nhãn phụ tiếng Việt", "Ghi tên, địa chỉ đơn vị nhập khẩu và phân loại thực phẩm bổ sung."],
+            ].map(([t, d], i) => (
+              <li key={t} className="flex gap-3 rounded-2xl bg-white p-4 shadow-sm">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sun font-extrabold text-deep">{i + 1}</span>
+                <span><b className="block text-deep">{t}</b><span className="text-sm text-soft">{d}</span></span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <p className="mt-4 text-sm">Xem đầy đủ: <Link to="/bai-viet/spirulina-chlorella#hai-mau-bao-bi" className="font-bold text-leaf underline">hai mẫu bao bì tảo</Link> · <Link to="/bai-viet/organic-greens#cac-phien-ban" className="font-bold text-leaf underline">các phiên bản hũ Organic Greens</Link></p>
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-10">
@@ -80,6 +108,20 @@ export function HomePage() {
       <section className="mx-auto max-w-6xl px-4 py-10">
         <div className="flex items-end justify-between"><h2 className="text-2xl font-extrabold text-deep">Bài viết chuyên sâu</h2><Link to="/kien-thuc" className="text-sm font-bold text-leaf">Bản đồ kiến thức →</Link></div>
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{arts?.items.map((a) => <ArticleCard key={a.slug} a={a} />)}</div>
+      </section>
+
+      <section className="mx-auto max-w-3xl px-4 py-10">
+        <h2 className="text-2xl font-extrabold text-deep">Hỏi đáp nhanh</h2>
+        <div className="mt-4 divide-y divide-black/10 rounded-3xl border border-black/10 bg-white">
+          {FAQ.map((f) => (
+            <details key={f.q} className="group p-4 [&_summary::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold text-deep">{f.q}
+                <span aria-hidden className="text-xl text-leaf transition group-open:rotate-45">+</span></summary>
+              <p className="mt-2 text-[15px] text-soft">{f.a}</p>
+            </details>
+          ))}
+        </div>
+        <p className="mt-3 text-sm"><Link to="/bai-viet/huong-dan-dung-bo-3" className="font-bold text-leaf underline">Hướng dẫn dùng bộ 3 đầy đủ →</Link></p>
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-10">

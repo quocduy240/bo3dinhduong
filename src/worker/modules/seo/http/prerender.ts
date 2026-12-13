@@ -3,6 +3,7 @@ import type { AppBindings } from "../../../core/env";
 import { container } from "../../../container";
 import { getArticle } from "../../articles/application/useCases";
 import { cached } from "../../../core/http/cache";
+import { FAQ } from "../../../../shared/faq";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -68,6 +69,13 @@ export const STATIC_PAGES: Record<string, StaticPage> = {
     intro: "Nghiên cứu, sách và tài liệu của nhiều nhà khoa học và tổ chức trên thế giới, lọc theo chủ đề và mức bằng chứng.",
     type: "CollectionPage",
   },
+  "/cach-bien-soan": {
+    title: "Cách Duy Vo biên soạn: nguồn, mức bằng chứng, nguyên tắc | Bộ 3 dinh dưỡng",
+    description: "Ai biên soạn chuyên trang bộ 3 dinh dưỡng, thông tin lấy từ đâu, cách xếp mức bằng chứng, nguyên tắc tuân thủ quy định thực phẩm bổ sung và cách cập nhật nội dung.",
+    h1: "Cách Duy Vo biên soạn",
+    intro: "Nguồn thông tin, cách xếp mức bằng chứng, nguyên tắc tuân thủ và quy trình cập nhật có kiểm duyệt của chuyên trang.",
+    type: "WebPage",
+  },
   "/video": {
     title: "Video Duy Vo về bộ 3 dinh dưỡng | Bộ 3 dinh dưỡng",
     description: "Video Duy Vo chia sẻ cách dùng thực tế tảo Spirulina Chlorella, cỏ lúa mì non và Organic Greens, tự cập nhật từ kênh YouTube @quocduy2401.",
@@ -99,10 +107,14 @@ export async function prerenderStatic(c: Context<AppBindings>) {
 <meta property="og:type" content="website"><meta property="og:site_name" content="Bộ 3 dinh dưỡng"><meta property="og:locale" content="vi_VN">
 <meta property="og:title" content="${esc(page.title)}"><meta property="og:description" content="${esc(page.description)}">
 <meta property="og:image" content="${image}"><meta property="og:url" content="${url}"><meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>${path === "/" ? `<script type="application/ld+json">${JSON.stringify({
+    "@context": "https://schema.org", "@type": "FAQPage",
+    mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+  }).replace(/</g, "\\u003c")}</script>` : ""}`;
   const list = pillars.length
     ? `<ul>${pillars.map((p) => `<li><a href="/bai-viet/${esc(p.slug)}">${esc(p.title)}</a>: ${esc(p.excerpt)}</li>`).join("")}</ul>` : "";
-  const body = `<main class="ssr-article prose-bo3"><h1>${esc(page.h1)}</h1><p>${esc(page.intro)}</p>${list}</main>`;
+  const faq = path === "/" ? `<h2>Hỏi đáp nhanh</h2>${FAQ.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join("")}` : "";
+  const body = `<main class="ssr-article prose-bo3"><h1>${esc(page.h1)}</h1><p>${esc(page.intro)}</p>${list}${faq}</main>`;
   return new HTMLRewriter()
     .on('meta[name="description"]', { element: (el) => { el.remove(); } })
     .on("title", { element: (el) => { el.setInnerContent(page.title); } })
