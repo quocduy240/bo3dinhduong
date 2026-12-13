@@ -9,9 +9,9 @@ const app = createApp();
 
 export default {
   fetch: app.fetch,
-  // Cron: mỗi 6 giờ đồng bộ video; "0 23 * * 0" (6:00 sáng thứ Hai giờ VN) tìm nghiên cứu mới vào hàng chờ duyệt.
+  // Cron: mỗi 6 giờ đồng bộ video; "0 23 * * SUN" (6:00 sáng thứ Hai giờ VN) tìm nghiên cứu mới vào hàng chờ duyệt.
   async scheduled(event, env, ctx) {
-    if (event.cron === "0 23 * * 0") {
+    if (event.cron === "0 23 * * SUN" || event.cron === "0 23 * * 1") {
       ctx.waitUntil(collectStudies(container(env)).then((r) => console.log(JSON.stringify({ level: "info", job: "pubmed", ...r }))));
       return;
     }
