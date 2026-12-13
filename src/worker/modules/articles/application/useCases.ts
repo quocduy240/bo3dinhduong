@@ -1,4 +1,4 @@
-import type { ArticleDetail, ArticleSummary, Paginated, Topic } from "@shared/contracts";
+import type { AdminArticleDto, ArticleDetail, ArticleSummary, Paginated, Topic } from "@shared/contracts";
 import { AppError } from "../../../core/errors";
 import { canShowProductBlock, readingMinutes, type Article } from "../domain/article";
 import type { ArticleRepository } from "./ports";
@@ -11,10 +11,25 @@ export function toSummary(a: Article): ArticleSummary {
   };
 }
 
+export function toAdminArticleDto(a: Article): AdminArticleDto {
+  return {
+    ...toSummary(a),
+    contentHtml: a.contentHtml,
+    healthSensitive: a.healthSensitive,
+    status: a.status,
+  };
+}
+
 export async function listArticles(repo: ArticleRepository, q: { topic?: Topic; limit?: number; cursor?: string }): Promise<Paginated<ArticleSummary>> {
   const limit = Math.min(Math.max(q.limit ?? 12, 1), 50);
   const page = await repo.list({ topic: q.topic, limit, cursor: q.cursor });
   return { items: page.items.map(toSummary), nextCursor: page.nextCursor };
+}
+
+/** Danh sách đầy đủ bài viết (cả nháp và đã đăng) cho trang quản trị. */
+export async function listAllArticlesForAdmin(repo: ArticleRepository): Promise<AdminArticleDto[]> {
+  const items = await repo.listAll();
+  return items.map(toAdminArticleDto);
 }
 
 /** Một bài + bài liên quan + video cùng chủ đề: người đọc đi sâu tiếp mà không rời trang. */

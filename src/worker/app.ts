@@ -3,8 +3,8 @@ import { HTTPException } from "hono/http-exception";
 import type { AppBindings } from "./core/env";
 import { AppError, httpStatus } from "./core/errors";
 import { securityHeaders } from "./core/http/security";
-import { articleRoutes } from "./modules/articles/http/routes";
-import { videoRoutes } from "./modules/videos/http/routes";
+import { adminArticleRoutes, articleRoutes } from "./modules/articles/http/routes";
+import { adminVideoRoutes, videoRoutes } from "./modules/videos/http/routes";
 import { referenceRoutes } from "./modules/references/routes";
 import { glossaryRoutes } from "./modules/glossary/routes";
 import { searchRoutes } from "./modules/search/routes";
@@ -36,6 +36,8 @@ export function createApp() {
     .route("/glossary", glossaryRoutes)
     .route("/search", searchRoutes)
     .route("/events", analyticsRoutes)
+    .route("/admin/articles", adminArticleRoutes)
+    .route("/admin/videos", adminVideoRoutes)
     .route("/admin/updates", updateRoutes)
     .get("/health", (c) => c.json({ ok: true, env: c.env.APP_ENV }));
 

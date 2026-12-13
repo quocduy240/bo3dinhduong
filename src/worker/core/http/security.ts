@@ -31,4 +31,8 @@ export const securityHeaders: MiddlewareHandler<AppBindings> = async (c, next) =
   h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
   h.set("Cross-Origin-Opener-Policy", "same-origin");
   if (!isEmbed) h.set("X-Frame-Options", "DENY");
+  const p = c.req.path;
+  if (p === "/admin" || p.startsWith("/admin/") || p.startsWith("/api/admin")) {
+    h.set("X-Robots-Tag", "noindex, nofollow");
+  }
 };

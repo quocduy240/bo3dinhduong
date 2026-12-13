@@ -27,6 +27,13 @@ export class D1ArticleRepository implements ArticleRepository {
     return { items: rows.map(map), nextCursor: results.length > limit && last ? btoa(String(last.id)) : null };
   }
 
+  async listAll() {
+    const { results } = await this.db
+      .prepare("SELECT * FROM articles ORDER BY updated_at DESC, id DESC")
+      .all<Row>();
+    return results.map(map);
+  }
+
   async findBySlug(slug: string) {
     const r = await this.db.prepare("SELECT * FROM articles WHERE slug = ?1").bind(slug).first<Row>();
     return r ? map(r) : null;

@@ -13,6 +13,9 @@ export const TOPICS: Record<Topic, string> = {
 
 export type EvidenceLevel = "kha-vung" | "trung-binh" | "han-che" | "rat-han-che" | "quan-diem";
 
+export type ArticleStatus = "draft" | "published";
+export type VideoStatus = "published" | "pending" | "hidden";
+
 export interface ArticleSummary {
   slug: string;
   title: string;
@@ -22,6 +25,12 @@ export interface ArticleSummary {
   readingMinutes: number;
   coverUrl: string | null;
   updatedAt: string;
+}
+
+export interface AdminArticleDto extends ArticleSummary {
+  contentHtml: string;
+  healthSensitive: boolean;
+  status: ArticleStatus;
 }
 
 export interface ArticleDetail extends ArticleSummary {
@@ -46,6 +55,23 @@ export interface VideoDto {
   topic: Topic;
   startSeconds: number;
   publishedAt: string | null;
+}
+
+export interface AdminVideoDto extends VideoDto {
+  description: string;
+  isBo3: boolean;
+  nearProductAllowed: boolean;
+  status: VideoStatus;
+  pinned: boolean;
+}
+
+export interface AdminVideoPatch {
+  topic?: Topic;
+  pinned?: boolean;
+  status?: VideoStatus;
+  startSeconds?: number;
+  isBo3?: boolean;
+  nearProductAllowed?: boolean;
 }
 
 export interface ReferenceDto {

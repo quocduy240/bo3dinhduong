@@ -1,9 +1,9 @@
-import type { Topic, VideoDto } from "@shared/contracts";
+import type { AdminVideoPatch, Topic, VideoDto, VideoStatus } from "@shared/contracts";
 
 export interface VideoRecord {
   youtubeId: string; title: string; description: string; publishedAt: string | null;
   topic: Topic; isBo3: boolean; nearProductAllowed: boolean; startSeconds: number;
-  status: "published" | "pending" | "hidden"; pinned: boolean;
+  status: VideoStatus; pinned: boolean;
 }
 
 export interface VideoQuery {
@@ -14,6 +14,10 @@ export interface VideoQuery {
 export interface VideoRepository extends VideoQuery {
   /** Thêm mới hoặc cập nhật tiêu đề/mô tả; không ghi đè chủ đề, trạng thái, ghim do quản trị chỉnh tay. */
   upsertFromFeed(v: VideoRecord): Promise<"inserted" | "updated">;
+  /** Toàn bộ video (cả chờ duyệt và ẩn) cho trang quản trị. */
+  listAll(): Promise<VideoRecord[]>;
+  /** Cập nhật thủ công chủ đề, trạng thái, ghim, mốc giây theo youtubeId. */
+  updateByYoutubeId(youtubeId: string, patch: AdminVideoPatch): Promise<VideoRecord | null>;
 }
 
 export interface FeedEntry { youtubeId: string; title: string; description: string; publishedAt: string }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { LEVELS } from "../library/LibraryPage";
 import type { EvidenceLevel } from "@shared/contracts";
 
@@ -43,9 +44,12 @@ export function ReviewQueuePage() {
   const edit = (id: number, patch: Partial<Item>) => setItems((xs) => xs?.map((x) => (x.id === id ? { ...x, ...patch } : x)) ?? null);
   return (
     <main className="mx-auto max-w-2xl px-4 py-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-extrabold text-deep">Hàng chờ duyệt ({items?.length ?? 0})</h1>
-        <button onClick={() => call("/run", { method: "POST" }).then(load).catch((e: Error) => setMsg(e.message))} className="rounded-full border px-3 py-1.5 text-sm">Tìm nghiên cứu mới</button>
+        <div className="flex items-center gap-2">
+          <Link to="/admin" className="rounded-full border px-3 py-1.5 text-sm font-semibold text-deep">Bài &amp; Video</Link>
+          <button onClick={() => call("/run", { method: "POST" }).then(load).catch((e: Error) => setMsg(e.message))} className="rounded-full border px-3 py-1.5 text-sm">Tìm nghiên cứu mới</button>
+        </div>
       </div>
       {msg && <p className="mt-2 rounded-xl bg-panel p-2 text-sm">{msg}</p>}
       {items?.length === 0 && <p className="mt-6 text-soft">Không có mục nào chờ duyệt.</p>}

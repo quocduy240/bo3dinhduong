@@ -1,0 +1,1015 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router";
+import {
+  TOPICS,
+  type AdminArticleDto,
+  type AdminVideoDto,
+  type AdminVideoPatch,
+  type ArticleStatus,
+  type Topic,
+  type VideoStatus,
+} from "@shared/contracts";
+import { normalizeVi, slugify } from "@shared/text";
+import { ProductConsultBlock } from "../../shared/ui/ProductConsultBlock";
+import { formatSeconds, sanitizePreviewHtml } from "@shared/sanitizePreviewHtml";
+
+const TOKEN_KEY = "bo3-admin-token"; // Chỉ lưu sessionStorage (tự xoá khi đóng trình duyệt), không dùng localStorage
+const TOPIC_ENTRIES = Object.entries(TOPICS) as [Topic, string][];
+
+type Tab = "articles" | "videos";
+type ArticleFilter = "all" | ArticleStatus;
+type VideoFilter = "all" | VideoStatus;
+
+interface ArticleForm {
+  originalSlug: string | null;
+  title: string;
+  slug: string;
+  slugManual: boolean;
+  excerpt: string;
+  topic: Topic;
+  isPillar: boolean;
+  healthSensitive: boolean;
+  status: ArticleStatus;
+  coverUrl: string;
+  contentHtml: string;
+}
+
+const EMPTY_FORM: ArticleForm = {
+  originalSlug: null,
+  title: "",
+  slug: "",
+  slugManual: false,
+  excerpt: "",
+  topic: "tao",
+  isPillar: false,
+  healthSensitive: false,
+  status: "draft",
+  coverUrl: "/media/img/bo3-thuc-te.jpg",
+  contentHtml: `<div class="sum"><b>Tóm tắt nhanh</b><p>Ý chính của bài viết trong 2–3 câu rõ ràng.</p></div>\n<h2 id="tong-quan">1. Tổng quan</h2>\n<p>Nội dung chi tiết dựa trên bằng chứng khoa học.</p>`,
+};
+
+const SNIPPETS: { label: string; html: string }[] = [
+  { label: "+ Mục H2", html: `\n<h2 id="muc-moi">Tiêu đề mục mới</h2>\n<p></p>\n` },
+  { label: "+ Tóm tắt", html: `\n<div class="sum"><b>Tóm tắt nhanh</b><p></p></div>\n` },
+  { label: "+ Bằng chứng", html: `\n<div class="ev"><div class="lv">Mức bằng chứng: Trung bình</div><p></p></div>\n` },
+  { label: "+ Lưu ý", html: `\n<div class="warn"><b>Lưu ý an toàn</b><p></p></div>\n` },
+  { label: "+ Video YT", html: `\n<figure class="vid" data-yt="ID11KYTU000" data-start="0" data-title="Tiêu đề video"><figcaption>Chú thích video</figcaption></figure>\n` },
+];
+
+const VIDEO_STATUS_LABEL: Record<VideoStatus, string> = {
+  published: "Đang hiện",
+  pending: "Chờ duyệt",
+  hidden: "Đã ẩn",
+};
+
+function toForm(a: AdminArticleDto): ArticleForm {
+  return {
+    originalSlug: a.slug,
+    title: a.title,
+    slug: a.slug,
+    slugManual: true,
+    excerpt: a.excerpt,
+    topic: a.topic,
+    isPillar: a.isPillar,
+    healthSensitive: a.healthSensitive,
+    status: a.status,
+    coverUrl: a.coverUrl ?? "",
+    contentHtml: a.contentHtml,
+  };
+}
+
+/** Trang quản trị tối ưu cho điện thoại: soạn/sửa bài viết (kèm xem trước) và quản lý video kênh Duy Vo. */
+export function AdminPage() {
+  const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) ?? "");
+  const [tab, setTab] = useState<Tab>("articles");
+  const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [authError, setAuthError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  // Bài viết
+  const [articles, setArticles] = useState<AdminArticleDto[] | null>(null);
+  const [articleFilter, setArticleFilter] = useState<ArticleFilter>("all");
+  const [articleQuery, setArticleQuery] = useState("");
+  const [editing, setEditing] = useState<ArticleForm | null>(null);
+  const [editorMode, setEditorMode] = useState<"edit" | "preview">("edit");
+  const [savingArticle, setSavingArticle] = useState(false);
+  const contentRef = useRef<HTMLTextAreaElement>(null);
+
+  // Video
+  const [videos, setVideos] = useState<AdminVideoDto[] | null>(null);
+  const [videoDrafts, setVideoDrafts] = useState<Record<string, AdminVideoDto>>({});
+  const [videoFilter, setVideoFilter] = useState<VideoFilter>("all");
+  const [syncingVideos, setSyncingVideos] = useState(false);
+  const [savingVideoId, setSavingVideoId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const prevTitle = document.title;
+    document.title = "Quản trị | Bộ 3 dinh dưỡng xanh";
+    let meta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+    const created = !meta;
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "robots";
+      document.head.appendChild(meta);
+    }
+    const prevContent = meta.content;
+    meta.content = "noindex, nofollow";
+    return () => {
+      document.title = prevTitle;
+      if (created) meta?.remove();
+      else if (meta) meta.content = prevContent;
+    };
+  }, []);
+
+  const apiCall = useCallback(
+    async <T,>(path: string, init?: RequestInit): Promise<T> => {
+      const res = await fetch(`/api${path}`, {
+        ...init,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          ...(init?.headers ?? {}),
+        },
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const message = (json as { error?: { message?: string } }).error?.message ?? `Lỗi ${res.status}`;
+        if (res.status === 401) {
+          setAuthError(message);
+        }
+        throw new Error(message);
+      }
+      return json as T;
+    },
+    [token],
+  );
+
+  const loadAll = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    setAuthError("");
+    try {
+      const [arts, vids] = await Promise.all([
+        apiCall<AdminArticleDto[]>("/admin/articles"),
+        apiCall<AdminVideoDto[]>("/admin/videos"),
+      ]);
+      setArticles(arts);
+      setVideos(vids);
+      setVideoDrafts(Object.fromEntries(vids.map((v) => [v.youtubeId, v])));
+    } catch (e) {
+      setMsg({ kind: "err", text: (e as Error).message });
+    } finally {
+      setLoading(false);
+    }
+  }, [apiCall, token]);
+
+  useEffect(() => {
+    if (token) void loadAll();
+  }, [token, loadAll]);
+
+  const logout = () => {
+    sessionStorage.removeItem(TOKEN_KEY);
+    setToken("");
+    setArticles(null);
+    setVideos(null);
+    setEditing(null);
+    setMsg(null);
+    setAuthError("");
+  };
+
+  const filteredArticles = useMemo(() => {
+    if (!articles) return [];
+    const q = normalizeVi(articleQuery.trim());
+    return articles.filter((a) => {
+      if (articleFilter !== "all" && a.status !== articleFilter) return false;
+      if (!q) return true;
+      return normalizeVi(`${a.title} ${a.slug} ${TOPICS[a.topic]}`).includes(q);
+    });
+  }, [articles, articleFilter, articleQuery]);
+
+  const filteredVideos = useMemo(() => {
+    if (!videos) return [];
+    return videos.filter((v) => videoFilter === "all" || v.status === videoFilter);
+  }, [videos, videoFilter]);
+
+  const insertSnippet = (snippet: string) => {
+    if (!editing) return;
+    const el = contentRef.current;
+    if (!el) {
+      setEditing({ ...editing, contentHtml: editing.contentHtml + snippet });
+      return;
+    }
+    const start = el.selectionStart ?? editing.contentHtml.length;
+    const end = el.selectionEnd ?? start;
+    const next = editing.contentHtml.slice(0, start) + snippet + editing.contentHtml.slice(end);
+    setEditing({ ...editing, contentHtml: next });
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + snippet.length, start + snippet.length);
+    });
+  };
+
+  const saveArticle = async (nextStatus?: ArticleStatus) => {
+    if (!editing) return;
+    const status = nextStatus ?? editing.status;
+    setSavingArticle(true);
+    setMsg(null);
+    try {
+      const payload = {
+        title: editing.title.trim(),
+        slug: (editing.slug.trim() || slugify(editing.title)).trim(),
+        excerpt: editing.excerpt.trim(),
+        topic: editing.topic,
+        isPillar: editing.isPillar,
+        healthSensitive: editing.healthSensitive,
+        status,
+        coverUrl: editing.coverUrl.trim() || null,
+        contentHtml: editing.contentHtml,
+      };
+      const saved = await apiCall<{ slug: string; status: ArticleStatus }>("/articles", {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      });
+      const refreshed = await apiCall<AdminArticleDto[]>("/admin/articles");
+      setArticles(refreshed);
+      const found = refreshed.find((x) => x.slug === saved.slug);
+      setEditing(found ? toForm(found) : null);
+      setMsg({
+        kind: "ok",
+        text: saved.status === "published" ? `Đã lưu và đăng bài /bai-viet/${saved.slug}.` : `Đã lưu nháp (${saved.slug}).`,
+      });
+    } catch (e) {
+      setMsg({ kind: "err", text: (e as Error).message });
+    } finally {
+      setSavingArticle(false);
+    }
+  };
+
+  const patchVideoDraft = (id: string, patch: Partial<AdminVideoDto>) => {
+    setVideoDrafts((prev) => {
+      const current = prev[id];
+      if (!current) return prev;
+      return { ...prev, [id]: { ...current, ...patch } };
+    });
+  };
+
+  const isVideoDirty = (orig: AdminVideoDto, draft?: AdminVideoDto): boolean => {
+    if (!draft) return false;
+    return (
+      orig.topic !== draft.topic ||
+      orig.pinned !== draft.pinned ||
+      orig.status !== draft.status ||
+      orig.startSeconds !== draft.startSeconds ||
+      orig.isBo3 !== draft.isBo3 ||
+      orig.nearProductAllowed !== draft.nearProductAllowed
+    );
+  };
+
+  const saveVideo = async (orig: AdminVideoDto) => {
+    const draft = videoDrafts[orig.youtubeId];
+    if (!draft) return;
+    const patch: AdminVideoPatch = {
+      topic: draft.topic,
+      pinned: draft.pinned,
+      status: draft.status,
+      startSeconds: Math.max(0, Math.floor(Number(draft.startSeconds) || 0)),
+      isBo3: draft.isBo3,
+      nearProductAllowed: draft.nearProductAllowed,
+    };
+    setSavingVideoId(orig.youtubeId);
+    setMsg(null);
+    try {
+      const updated = await apiCall<AdminVideoDto>(`/admin/videos/${orig.youtubeId}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      });
+      setVideos((prev) => prev?.map((v) => (v.youtubeId === updated.youtubeId ? updated : v)) ?? null);
+      setVideoDrafts((prev) => ({ ...prev, [updated.youtubeId]: updated }));
+      setMsg({ kind: "ok", text: `Đã cập nhật video "${updated.title}".` });
+    } catch (e) {
+      setMsg({ kind: "err", text: (e as Error).message });
+    } finally {
+      setSavingVideoId(null);
+    }
+  };
+
+  const syncVideosNow = async () => {
+    setSyncingVideos(true);
+    setMsg(null);
+    try {
+      const res = await apiCall<{ inserted: number; updated: number; note?: string }>("/videos/sync", {
+        method: "POST",
+      });
+      const refreshed = await apiCall<AdminVideoDto[]>("/admin/videos");
+      setVideos(refreshed);
+      setVideoDrafts(Object.fromEntries(refreshed.map((v) => [v.youtubeId, v])));
+      setMsg({
+        kind: "ok",
+        text: res.note
+          ? `Đồng bộ hoàn tất (${res.note}).`
+          : `Đồng bộ kênh thành công: thêm mới ${res.inserted}, cập nhật ${res.updated}.`,
+      });
+    } catch (e) {
+      setMsg({ kind: "err", text: (e as Error).message });
+    } finally {
+      setSyncingVideos(false);
+    }
+  };
+
+  // Màn hình đăng nhập bằng ADMIN_TOKEN (chỉ lưu trong sessionStorage)
+  if (!token || (authError && !articles)) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-5 py-10">
+        <form
+          className="rounded-3xl border border-black/10 bg-white p-6 shadow-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const t = String(new FormData(e.currentTarget).get("t") ?? "").trim();
+            if (!t) return;
+            sessionStorage.setItem(TOKEN_KEY, t);
+            setAuthError("");
+            setMsg(null);
+            setToken(t);
+          }}
+        >
+          <p className="text-xs font-bold uppercase tracking-wide text-leaf">Quản trị nội dung</p>
+          <h1 className="mt-1 text-2xl font-extrabold text-deep">Đăng nhập /admin</h1>
+          <p className="mt-2 text-sm text-soft">
+            Mã quản trị chỉ lưu trong phiên trình duyệt hiện tại và tự xoá khi đóng tab.
+          </p>
+          <label className="mt-4 block text-sm font-bold text-ink" htmlFor="admin-token-input">
+            Mã quản trị (ADMIN_TOKEN)
+          </label>
+          <input
+            id="admin-token-input"
+            name="t"
+            type="password"
+            autoComplete="current-password"
+            required
+            placeholder="Nhập mã quản trị…"
+            className="mt-1.5 w-full rounded-2xl border border-black/15 bg-paper px-4 py-3 text-[16px]"
+          />
+          <button
+            type="submit"
+            className="mt-4 w-full rounded-full bg-deep py-3 font-bold text-white transition active:scale-[0.99]"
+          >
+            Vào trang quản trị
+          </button>
+          {(authError || msg?.kind === "err") && (
+            <p className="mt-3 rounded-xl bg-[#fff1ec] p-3 text-sm text-[#a23b1c]">
+              {authError || msg?.text}
+            </p>
+          )}
+          <div className="mt-4 text-center">
+            <Link to="/" className="text-sm font-semibold text-leaf underline">
+              Về trang chủ
+            </Link>
+          </div>
+        </form>
+      </main>
+    );
+  }
+
+  return (
+    <div className="min-h-dvh bg-paper pb-20">
+      <header className="sticky top-0 z-20 border-b border-black/10 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-4 py-3">
+          <div className="min-w-0">
+            <h1 className="truncate text-lg font-extrabold text-deep">Quản trị Bộ 3</h1>
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            <Link
+              to="/admin/hang-cho"
+              className="rounded-full border border-black/15 px-3 py-1.5 font-semibold text-deep"
+            >
+              Hàng chờ AI
+            </Link>
+            <button
+              type="button"
+              onClick={logout}
+              className="rounded-full border border-black/15 px-3 py-1.5 font-semibold text-soft"
+            >
+              Thoát
+            </button>
+          </div>
+        </div>
+        <nav className="mx-auto grid max-w-4xl grid-cols-2 border-t border-black/5 px-4">
+          <button
+            type="button"
+            onClick={() => {
+              setTab("articles");
+              setMsg(null);
+            }}
+            className={`border-b-2 py-2.5 text-sm font-bold ${
+              tab === "articles" ? "border-deep text-deep" : "border-transparent text-soft"
+            }`}
+          >
+            Bài viết ({articles?.length ?? 0})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTab("videos");
+              setEditing(null);
+              setMsg(null);
+            }}
+            className={`border-b-2 py-2.5 text-sm font-bold ${
+              tab === "videos" ? "border-deep text-deep" : "border-transparent text-soft"
+            }`}
+          >
+            Video ({videos?.length ?? 0})
+          </button>
+        </nav>
+      </header>
+
+      <main className="mx-auto max-w-4xl px-4 py-5">
+        {msg && (
+          <div
+            role="status"
+            className={`mb-4 flex items-start justify-between gap-3 rounded-2xl p-3.5 text-sm font-medium ${
+              msg.kind === "ok"
+                ? "border border-leaf/30 bg-panel text-deep"
+                : "border border-[#d9822b]/40 bg-[#fff1ec] text-[#a23b1c]"
+            }`}
+          >
+            <span>{msg.text}</span>
+            <button type="button" onClick={() => setMsg(null)} className="text-xs font-bold underline">
+              Đóng
+            </button>
+          </div>
+        )}
+
+        {loading && !articles && (
+          <div className="space-y-3">
+            <div className="h-24 animate-pulse rounded-2xl bg-black/5" />
+            <div className="h-24 animate-pulse rounded-2xl bg-black/5" />
+          </div>
+        )}
+
+        {/* TAB 1: QUẢN LÝ BÀI VIẾT */}
+        {tab === "articles" && !editing && (
+          <section className="space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ["all", "Tất cả"],
+                    ["published", "Đã đăng"],
+                    ["draft", "Nháp"],
+                  ] as const
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setArticleFilter(val)}
+                    className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${
+                      articleFilter === val
+                        ? "bg-deep text-white"
+                        : "border border-black/15 bg-white text-ink"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditing({ ...EMPTY_FORM });
+                  setEditorMode("edit");
+                  setMsg(null);
+                }}
+                className="rounded-full bg-sun px-4 py-2.5 text-sm font-extrabold text-deep shadow-sm"
+              >
+                + Soạn bài mới
+              </button>
+            </div>
+
+            <input
+              type="search"
+              value={articleQuery}
+              onChange={(e) => setArticleQuery(e.target.value)}
+              placeholder="Tìm theo tiêu đề, slug hoặc chủ đề…"
+              className="w-full rounded-2xl border border-black/15 bg-white px-4 py-2.5 text-[15px]"
+            />
+
+            {filteredArticles.length === 0 && (
+              <p className="rounded-2xl bg-white p-6 text-center text-sm text-soft">
+                Chưa có bài viết phù hợp bộ lọc hiện tại.
+              </p>
+            )}
+
+            <div className="space-y-3">
+              {filteredArticles.map((a) => (
+                <article
+                  key={a.slug}
+                  className="rounded-2xl border border-black/10 bg-white p-4 shadow-sm"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-bold ${
+                        a.status === "published"
+                          ? "bg-panel text-leaf"
+                          : "bg-[#fff6ec] text-[#b45a0c]"
+                      }`}
+                    >
+                      {a.status === "published" ? "Đã đăng" : "Nháp"}
+                    </span>
+                    <span className="rounded-full bg-paper px-2.5 py-0.5 font-semibold text-soft">
+                      {TOPICS[a.topic]}
+                    </span>
+                    {a.isPillar && (
+                      <span className="rounded-full bg-deep px-2.5 py-0.5 font-semibold text-white">
+                        Trụ cột
+                      </span>
+                    )}
+                    {a.healthSensitive && (
+                      <span className="rounded-full bg-[#fff1ec] px-2.5 py-0.5 font-semibold text-[#a23b1c]">
+                        Nhạy cảm sức khoẻ
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="mt-2 text-base font-extrabold leading-snug text-deep">{a.title}</h2>
+                  <p className="mt-1 line-clamp-2 text-sm text-soft">{a.excerpt}</p>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-soft">
+                    <span>
+                      /{a.slug} · {a.readingMinutes} phút ·{" "}
+                      {new Date(a.updatedAt).toLocaleDateString("vi-VN")}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {a.status === "published" && (
+                        <Link
+                          to={`/bai-viet/${a.slug}`}
+                          target="_blank"
+                          rel="noopener"
+                          className="rounded-full border border-black/15 px-3 py-1.5 font-semibold text-deep"
+                        >
+                          Mở bài
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditing(toForm(a));
+                          setEditorMode("edit");
+                          setMsg(null);
+                        }}
+                        className="rounded-full bg-deep px-3.5 py-1.5 font-bold text-white"
+                      >
+                        Sửa bài
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* TRÌNH SOẠN & XEM TRƯỚC BÀI VIẾT */}
+        {tab === "articles" && editing && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditing(null);
+                  setEditorMode("edit");
+                }}
+                className="rounded-full border border-black/15 bg-white px-3.5 py-1.5 text-sm font-bold text-deep"
+              >
+                ← Danh sách bài
+              </button>
+              <div className="inline-flex rounded-full border border-black/15 bg-white p-0.5 text-sm">
+                <button
+                  type="button"
+                  onClick={() => setEditorMode("edit")}
+                  className={`rounded-full px-3.5 py-1 font-bold ${
+                    editorMode === "edit" ? "bg-deep text-white" : "text-soft"
+                  }`}
+                >
+                  Soạn thảo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditorMode("preview")}
+                  className={`rounded-full px-3.5 py-1 font-bold ${
+                    editorMode === "preview" ? "bg-deep text-white" : "text-soft"
+                  }`}
+                >
+                  Xem trước
+                </button>
+              </div>
+            </div>
+
+            {editorMode === "edit" ? (
+              <div className="space-y-4 rounded-3xl border border-black/10 bg-white p-4 shadow-sm sm:p-6">
+                <div>
+                  <label className="block text-sm font-bold text-deep" htmlFor="art-title">
+                    Tiêu đề bài viết
+                  </label>
+                  <input
+                    id="art-title"
+                    value={editing.title}
+                    onChange={(e) => {
+                      const title = e.target.value;
+                      setEditing((cur) =>
+                        cur
+                          ? {
+                              ...cur,
+                              title,
+                              slug: cur.slugManual ? cur.slug : slugify(title),
+                            }
+                          : cur,
+                      );
+                    }}
+                    placeholder="Ví dụ: Cách pha cỏ lúa mì non dễ uống mỗi sáng"
+                    className="mt-1 w-full rounded-2xl border border-black/15 bg-paper px-3.5 py-2.5 text-[16px]"
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-sm font-bold text-deep" htmlFor="art-slug">
+                      Slug (đường dẫn /bai-viet/…)
+                    </label>
+                    <input
+                      id="art-slug"
+                      value={editing.slug}
+                      onChange={(e) =>
+                        setEditing({ ...editing, slug: e.target.value, slugManual: true })
+                      }
+                      placeholder="tu-dong-tao-tu-tieu-de"
+                      className="mt-1 w-full rounded-2xl border border-black/15 bg-paper px-3.5 py-2.5 font-mono text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-deep" htmlFor="art-topic">
+                      Chủ đề
+                    </label>
+                    <select
+                      id="art-topic"
+                      value={editing.topic}
+                      onChange={(e) => setEditing({ ...editing, topic: e.target.value as Topic })}
+                      className="mt-1 w-full rounded-2xl border border-black/15 bg-paper px-3.5 py-2.5 text-[15px]"
+                    >
+                      {TOPIC_ENTRIES.map(([k, v]) => (
+                        <option key={k} value={k}>
+                          {v}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-bold text-deep" htmlFor="art-excerpt">
+                    Tóm tắt ngắn (tối đa 300 ký tự)
+                  </label>
+                  <textarea
+                    id="art-excerpt"
+                    rows={2}
+                    maxLength={300}
+                    value={editing.excerpt}
+                    onChange={(e) => setEditing({ ...editing, excerpt: e.target.value })}
+                    placeholder="Tóm tắt nội dung chính cho thẻ bài và SEO…"
+                    className="mt-1 w-full rounded-2xl border border-black/15 bg-paper px-3.5 py-2.5 text-[15px]"
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-sm font-bold text-deep" htmlFor="art-status">
+                      Trạng thái
+                    </label>
+                    <select
+                      id="art-status"
+                      value={editing.status}
+                      onChange={(e) =>
+                        setEditing({ ...editing, status: e.target.value as ArticleStatus })
+                      }
+                      className="mt-1 w-full rounded-2xl border border-black/15 bg-paper px-3.5 py-2.5 text-[15px]"
+                    >
+                      <option value="draft">Nháp (chưa hiện công khai)</option>
+                      <option value="published">Đã đăng (hiển thị công khai)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-deep" htmlFor="art-cover">
+                      Ảnh bìa (tuỳ chọn)
+                    </label>
+                    <input
+                      id="art-cover"
+                      value={editing.coverUrl}
+                      onChange={(e) => setEditing({ ...editing, coverUrl: e.target.value })}
+                      placeholder="/media/img/bo3-thuc-te.jpg"
+                      className="mt-1 w-full rounded-2xl border border-black/15 bg-paper px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <label className="flex items-start gap-2.5 rounded-2xl border border-black/10 bg-paper p-3 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={editing.isPillar}
+                      onChange={(e) => setEditing({ ...editing, isPillar: e.target.checked })}
+                      className="mt-0.5 h-4 w-4 accent-deep"
+                    />
+                    <span>
+                      <b className="block text-deep">Bài trụ cột (Pillar)</b>
+                      <span className="text-xs text-soft">Ưu tiên hiển thị ở bản đồ kiến thức & bài liên quan.</span>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2.5 rounded-2xl border border-black/10 bg-paper p-3 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={editing.healthSensitive}
+                      onChange={(e) =>
+                        setEditing({ ...editing, healthSensitive: e.target.checked })
+                      }
+                      className="mt-0.5 h-4 w-4 accent-deep"
+                    />
+                    <span>
+                      <b className="block text-deep">Nhạy cảm sức khoẻ / bệnh lý</b>
+                      <span className="text-xs text-soft">Tự ẩn khối sản phẩm và chỉ ghép video tuân thủ quy định.</span>
+                    </span>
+                  </label>
+                </div>
+
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="text-sm font-bold text-deep" htmlFor="art-html">
+                      Nội dung HTML
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {SNIPPETS.map((sn) => (
+                        <button
+                          key={sn.label}
+                          type="button"
+                          onClick={() => insertSnippet(sn.html)}
+                          className="rounded-full bg-panel px-2.5 py-1 text-xs font-bold text-deep"
+                        >
+                          {sn.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <textarea
+                    id="art-html"
+                    ref={contentRef}
+                    rows={14}
+                    value={editing.contentHtml}
+                    onChange={(e) => setEditing({ ...editing, contentHtml: e.target.value })}
+                    className="mt-2 w-full rounded-2xl border border-black/15 bg-paper p-3.5 font-mono text-[13px] leading-relaxed"
+                  />
+                </div>
+              </div>
+            ) : (
+              <article className="rounded-3xl border border-black/10 bg-white p-5 shadow-sm sm:p-8">
+                <p className="text-xs font-bold uppercase tracking-wide text-leaf">
+                  {TOPICS[editing.topic]}
+                  {editing.isPillar ? " · Bài trụ cột" : ""}
+                </p>
+                <h2 className="mt-2 text-2xl font-extrabold leading-tight text-deep sm:text-3xl">
+                  {editing.title || "(Chưa có tiêu đề)"}
+                </h2>
+                {editing.excerpt && <p className="mt-2 text-sm text-soft">{editing.excerpt}</p>}
+                <div
+                  className="prose-bo3 mt-6"
+                  dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(editing.contentHtml) }}
+                />
+                {!editing.healthSensitive ? (
+                  <ProductConsultBlock medium={`preview-${editing.slug || "moi"}`} />
+                ) : (
+                  <p className="mt-8 rounded-2xl border-l-4 border-[#d9822b] bg-[#fff6ec] p-4 text-sm text-ink">
+                    Đã bật cờ <b>Nhạy cảm sức khoẻ</b>: khối tư vấn sản phẩm được tự động ẩn trên bài công khai theo quy định tuân thủ.
+                  </p>
+                )}
+              </article>
+            )}
+
+            <div className="sticky bottom-3 z-10 flex flex-wrap gap-2 rounded-3xl border border-black/10 bg-white/95 p-3 shadow-lg backdrop-blur">
+              <button
+                type="button"
+                disabled={savingArticle}
+                onClick={() => void saveArticle("draft")}
+                className="flex-1 rounded-full border border-black/20 bg-white py-3 text-sm font-bold text-deep disabled:opacity-50"
+              >
+                {savingArticle ? "Đang lưu…" : "Lưu nháp"}
+              </button>
+              <button
+                type="button"
+                disabled={savingArticle}
+                onClick={() => void saveArticle("published")}
+                className="flex-1 rounded-full bg-deep py-3 text-sm font-bold text-white disabled:opacity-50"
+              >
+                {savingArticle ? "Đang lưu…" : "Lưu và đăng"}
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* TAB 2: QUẢN LÝ VIDEO */}
+        {tab === "videos" && (
+          <section className="space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ["all", "Tất cả"],
+                    ["published", "Đang hiện"],
+                    ["pending", "Chờ duyệt"],
+                    ["hidden", "Đã ẩn"],
+                  ] as const
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setVideoFilter(val)}
+                    className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${
+                      videoFilter === val
+                        ? "bg-deep text-white"
+                        : "border border-black/15 bg-white text-ink"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={syncingVideos}
+                onClick={() => void syncVideosNow()}
+                className="rounded-full bg-sun px-4 py-2.5 text-sm font-extrabold text-deep shadow-sm disabled:opacity-60"
+              >
+                {syncingVideos ? "Đang đồng bộ kênh…" : "Đồng bộ kênh ngay"}
+              </button>
+            </div>
+
+            {filteredVideos.length === 0 && (
+              <p className="rounded-2xl bg-white p-6 text-center text-sm text-soft">
+                Chưa có video nào trong mục này. Bấm "Đồng bộ kênh ngay" để lấy từ kênh YouTube.
+              </p>
+            )}
+
+            <div className="space-y-3">
+              {filteredVideos.map((orig) => {
+                const draft = videoDrafts[orig.youtubeId] ?? orig;
+                const dirty = isVideoDirty(orig, draft);
+                const busy = savingVideoId === orig.youtubeId;
+                return (
+                  <article
+                    key={orig.youtubeId}
+                    className="rounded-2xl border border-black/10 bg-white p-4 shadow-sm"
+                  >
+                    <div className="flex gap-3">
+                      <img
+                        src={`https://i.ytimg.com/vi/${orig.youtubeId}/mqdefault.jpg`}
+                        alt={orig.title}
+                        loading="lazy"
+                        className="h-20 w-32 shrink-0 rounded-xl object-cover bg-black/10"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                          <span
+                            className={`rounded-full px-2 py-0.5 ${
+                              draft.status === "published"
+                                ? "bg-panel text-leaf"
+                                : draft.status === "pending"
+                                  ? "bg-[#fff6ec] text-[#b45a0c]"
+                                  : "bg-black/10 text-soft"
+                            }`}
+                          >
+                            {VIDEO_STATUS_LABEL[draft.status]}
+                          </span>
+                          {draft.pinned && (
+                            <span className="rounded-full bg-sun px-2 py-0.5 text-deep">Đã ghim</span>
+                          )}
+                        </div>
+                        <h3 className="mt-1 line-clamp-2 text-sm font-extrabold text-deep">
+                          {orig.title}
+                        </h3>
+                        <p className="mt-0.5 text-xs text-soft">
+                          ID: {orig.youtubeId}
+                          {orig.publishedAt
+                            ? ` · ${new Date(orig.publishedAt).toLocaleDateString("vi-VN")}`
+                            : ""}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+                      <label className="text-xs font-bold text-deep">
+                        Chủ đề
+                        <select
+                          value={draft.topic}
+                          onChange={(e) =>
+                            patchVideoDraft(orig.youtubeId, { topic: e.target.value as Topic })
+                          }
+                          className="mt-1 w-full rounded-xl border border-black/15 bg-paper px-2.5 py-2 text-sm font-normal"
+                        >
+                          {TOPIC_ENTRIES.map(([k, v]) => (
+                            <option key={k} value={k}>
+                              {v}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="text-xs font-bold text-deep">
+                        Hiển thị
+                        <select
+                          value={draft.status}
+                          onChange={(e) =>
+                            patchVideoDraft(orig.youtubeId, {
+                              status: e.target.value as VideoStatus,
+                            })
+                          }
+                          className="mt-1 w-full rounded-xl border border-black/15 bg-paper px-2.5 py-2 text-sm font-normal"
+                        >
+                          <option value="published">Đang hiện</option>
+                          <option value="pending">Chờ duyệt</option>
+                          <option value="hidden">Ẩn video</option>
+                        </select>
+                      </label>
+
+                      <label className="text-xs font-bold text-deep">
+                        Mốc bắt đầu (giây · {formatSeconds(draft.startSeconds)})
+                        <input
+                          type="number"
+                          min={0}
+                          max={86400}
+                          value={draft.startSeconds}
+                          onChange={(e) =>
+                            patchVideoDraft(orig.youtubeId, {
+                              startSeconds: Math.max(0, Number(e.target.value) || 0),
+                            })
+                          }
+                          className="mt-1 w-full rounded-xl border border-black/15 bg-paper px-2.5 py-2 text-sm font-normal"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap gap-2 text-xs">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            patchVideoDraft(orig.youtubeId, { pinned: !draft.pinned })
+                          }
+                          className={`rounded-full border px-3 py-1.5 font-bold ${
+                            draft.pinned
+                              ? "border-deep bg-deep text-white"
+                              : "border-black/15 bg-paper text-ink"
+                          }`}
+                        >
+                          {draft.pinned ? "Đang ghim" : "Ghim lên đầu"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            patchVideoDraft(orig.youtubeId, {
+                              status: draft.status === "hidden" ? "published" : "hidden",
+                            })
+                          }
+                          className="rounded-full border border-black/15 bg-paper px-3 py-1.5 font-bold text-ink"
+                        >
+                          {draft.status === "hidden" ? "Hiện lại" : "Ẩn nhanh"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            patchVideoDraft(orig.youtubeId, {
+                              nearProductAllowed: !draft.nearProductAllowed,
+                            })
+                          }
+                          className={`rounded-full border px-3 py-1.5 font-semibold ${
+                            draft.nearProductAllowed
+                              ? "border-leaf/40 bg-panel text-deep"
+                              : "border-[#d9822b]/40 bg-[#fff6ec] text-[#a23b1c]"
+                          }`}
+                        >
+                          {draft.nearProductAllowed ? "Hợp đặt cạnh sản phẩm" : "Không đặt cạnh SP"}
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={!dirty || busy}
+                        onClick={() => void saveVideo(orig)}
+                        className="rounded-full bg-deep px-4 py-2 text-xs font-bold text-white disabled:opacity-40"
+                      >
+                        {busy ? "Đang lưu…" : "Lưu video"}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}

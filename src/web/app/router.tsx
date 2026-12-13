@@ -8,6 +8,7 @@ const ArticlePage = lazy(() => import("../features/articles/ArticlePage").then((
 const KnowledgePage = lazy(() => import("../features/knowledge/KnowledgePage").then((m) => ({ default: m.KnowledgePage })));
 const LibraryPage = lazy(() => import("../features/library/LibraryPage").then((m) => ({ default: m.LibraryPage })));
 const VideosPage = lazy(() => import("../features/videos/VideosPage").then((m) => ({ default: m.VideosPage })));
+const AdminPage = lazy(() => import("../features/admin/AdminPage").then((m) => ({ default: m.AdminPage })));
 const ReviewQueuePage = lazy(() => import("../features/admin/ReviewQueuePage").then((m) => ({ default: m.ReviewQueuePage })));
 const EmbedArticle = lazy(() => import("../features/articles/EmbedArticle").then((m) => ({ default: m.EmbedArticle })));
 
@@ -15,6 +16,7 @@ const s = (el: ReactNode) => <Suspense fallback={<div className="p-6 text-soft">
 
 export const router = createBrowserRouter([
   { path: "/embed/bai-viet/:slug", element: s(<EmbedArticle />) },
+  { path: "/admin", element: s(<AdminPage />) },
   { path: "/admin/hang-cho", element: s(<ReviewQueuePage />) },
   {
     element: <Layout />,
