@@ -107,10 +107,6 @@ export function AdminPage() {
   const [health, setHealth] = useState<AdminHealthSummaryDto | null>(null);
   const [runningHealth, setRunningHealth] = useState(false);
 
-  // Cảnh báo link hỏng & bài cũ quá 12 tháng
-  const [health, setHealth] = useState<AdminHealthSummaryDto | null>(null);
-  const [runningHealth, setRunningHealth] = useState(false);
-
   useEffect(() => {
     const prevTitle = document.title;
     document.title = "Quản trị | Bộ 3 dinh dưỡng xanh";
