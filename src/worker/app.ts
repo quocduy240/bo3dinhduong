@@ -15,6 +15,7 @@ import { embedRoutes } from "./modules/embed/http/routes";
 import { prerenderArticle, prerenderStatic, STATIC_PAGES } from "./modules/seo/http/prerender";
 import { updateRoutes } from "./modules/updates/http/routes";
 import { healthRoutes } from "./modules/health/http/routes";
+import { accessEmail } from "./core/http/auth";
 
 /**
  * Modular monolith: mỗi module tự chứa (domain → application → infrastructure → http)
@@ -41,6 +42,13 @@ export function createApp() {
     .route("/admin/videos", adminVideoRoutes)
     .route("/admin/updates", updateRoutes)
     .route("/admin/health", healthRoutes)
+    // Kiểm tra phiên đăng nhập Gmail (Cloudflare Access) để giao diện /admin vào thẳng, không cần mã
+    .get("/admin/me", async (c) => {
+      const email = await accessEmail(c);
+      return email
+        ? c.json({ email, via: "gmail" }, 200, { "Cache-Control": "no-store" })
+        : c.json({ error: { code: "UNAUTHORIZED", message: "Chưa đăng nhập Gmail quản trị" } }, 401, { "Cache-Control": "no-store" });
+    })
     .get("/health", async (c) => {
       // Kiểm tra thật D1 (có bảng + dữ liệu) và KV; lỗi thì trả 503 để giám sát phát hiện ngay
       const checks: Record<string, string> = {};

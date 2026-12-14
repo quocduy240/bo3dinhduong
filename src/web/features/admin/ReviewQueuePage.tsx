@@ -1,3 +1,4 @@
+import { useAdminSession } from "../../shared/hooks/useAdminSession";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { LEVELS } from "../library/LibraryPage";
@@ -8,26 +9,28 @@ interface Item {
   summaryVi: string; updateParagraphVi: string; relatedArticleSlug: string | null; flags: string[];
 }
 
-const KEY = "bo3-admin-token"; // sessionStorage: tự xoá khi đóng trình duyệt
 
 /** Hàng chờ duyệt trên điện thoại: đọc bản nháp AI, sửa nếu cần, bấm Duyệt hoặc Bỏ. */
 export function ReviewQueuePage() {
-  const [token, setToken] = useState(() => sessionStorage.getItem(KEY) ?? "");
+  const { checking, setToken, authHeaders, signedIn } = useAdminSession();
   const [items, setItems] = useState<Item[] | null>(null);
   const [msg, setMsg] = useState("");
   const call = useCallback(async <T,>(path: string, init?: RequestInit): Promise<T> => {
-    const r = await fetch(`/api/admin/updates${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" } });
+    const r = await fetch(`/api/admin/updates${path}`, { ...init, headers: { ...authHeaders, "Content-Type": "application/json" } });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((j as { error?: { message?: string } }).error?.message ?? `Lỗi ${r.status}`);
     return j as T;
-  }, [token]);
+  }, [authHeaders.Authorization]);
   const load = useCallback(() => call<Item[]>("/queue").then(setItems).catch((e: Error) => setMsg(e.message)), [call]);
-  useEffect(() => { if (token) load(); }, [token, load]);
+  useEffect(() => { if (signedIn) load(); }, [signedIn, load]);
 
-  if (!token || (msg.includes("quản trị") && !items)) {
+  if (checking) return <p className="p-6 text-soft">Đang kiểm tra đăng nhập…</p>;
+
+  if (!signedIn || (msg.includes("quản trị") && !items)) {
     return (
-      <form className="mx-auto max-w-sm p-6" onSubmit={(e) => { e.preventDefault(); const t = new FormData(e.currentTarget).get("t") as string; sessionStorage.setItem(KEY, t); setMsg(""); setToken(t); }}>
+      <form className="mx-auto max-w-sm p-6" onSubmit={(e) => { e.preventDefault(); const t = new FormData(e.currentTarget).get("t") as string; setMsg(""); setToken(t); }}>
         <h1 className="text-2xl font-extrabold text-deep">Duyệt nội dung</h1>
+        <a href="/admin/hang-cho" className="mt-4 block rounded-full border border-black/15 py-3 text-center font-bold">Đăng nhập bằng Gmail</a>
         <input name="t" type="password" autoComplete="current-password" placeholder="Mã quản trị" className="mt-4 w-full rounded-2xl border px-4 py-3" />
         <button className="mt-3 w-full rounded-full bg-deep py-3 font-bold text-white">Vào</button>
         {msg && <p className="mt-3 text-sm text-red-700">{msg}</p>}

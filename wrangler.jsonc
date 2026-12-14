@@ -22,6 +22,7 @@
   "triggers": { "crons": ["0 */6 * * *", "0 23 * * SUN", "0 2 1 * *"] },
   "vars": {
     "APP_ENV": "production",
+    "ADMIN_EMAILS": "quocduy240@gmail.com",
     "SITE_URL": "https://bo3dinhduong.duyvo.win",
     "STORE_URL": "https://thucduongphuctho.net",
     "EMBED_ALLOWED_ORIGINS": "https://thucduongphuctho.net,https://*.myharavan.com",
@@ -34,5 +35,5 @@
     "GEMINI_MODEL": "gemini-flash-latest",
     "WORKERS_AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
   }
-  // Secret (không ghi ở đây): wrangler secret put ADMIN_TOKEN ; GEMINI_API_KEY (Google AI Studio, miễn phí) ; tuỳ chọn: NCBI_API_KEY, YT_API_KEY
+  // Secret (không ghi ở đây): ACCESS_TEAM_DOMAIN + ACCESS_AUD (đăng nhập Gmail qua Cloudflare Access), ADMIN_TOKEN (dự phòng) ; GEMINI_API_KEY (Google AI Studio, miễn phí) ; tuỳ chọn: NCBI_API_KEY, YT_API_KEY
 }

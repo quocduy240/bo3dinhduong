@@ -10,6 +10,12 @@ export interface Env {
   STORE_URL: string;
   EMBED_ALLOWED_ORIGINS: string;
   ADMIN_TOKEN: string;
+  /** Danh sách Gmail được vào /admin, cách nhau dấu phẩy. */
+  ADMIN_EMAILS: string;
+  /** Cloudflare Access: tên miền đội, vd "ten-doi.cloudflareaccess.com" (đặt là Secret trên dashboard). */
+  ACCESS_TEAM_DOMAIN?: string;
+  /** Cloudflare Access: Application Audience (AUD) tag của ứng dụng bảo vệ /admin (đặt là Secret). */
+  ACCESS_AUD?: string;
   YT_CHANNEL_ID: string;
   YT_AUTO_PUBLISH: string;
   YT_KEYWORDS_TAO: string;

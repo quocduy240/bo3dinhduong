@@ -1,3 +1,4 @@
+import { useAdminSession, ACCESS_LOGOUT_URL } from "../../shared/hooks/useAdminSession";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
@@ -14,7 +15,6 @@ import { normalizeVi, slugify } from "@shared/text";
 import { ProductConsultBlock } from "../../shared/ui/ProductConsultBlock";
 import { formatSeconds, sanitizePreviewHtml } from "@shared/sanitizePreviewHtml";
 
-const TOKEN_KEY = "bo3-admin-token"; // Chỉ lưu sessionStorage (tự xoá khi đóng trình duyệt), không dùng localStorage
 const TOPIC_ENTRIES = Object.entries(TOPICS) as [Topic, string][];
 
 type Tab = "articles" | "videos" | "alerts";
@@ -81,7 +81,7 @@ function toForm(a: AdminArticleDto): ArticleForm {
 
 /** Trang quản trị tối ưu cho điện thoại: soạn/sửa bài viết (kèm xem trước) và quản lý video kênh Duy Vo. */
 export function AdminPage() {
-  const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) ?? "");
+  const { email, checking, token, setToken, authHeaders, signedIn } = useAdminSession();
   const [tab, setTab] = useState<Tab>("articles");
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [authError, setAuthError] = useState("");
@@ -131,7 +131,7 @@ export function AdminPage() {
       const res = await fetch(`/api${path}`, {
         ...init,
         headers: {
-          Authorization: `Bearer ${token}`,
+          ...authHeaders,
           "Content-Type": "application/json",
           ...(init?.headers ?? {}),
         },
@@ -146,11 +146,11 @@ export function AdminPage() {
       }
       return json as T;
     },
-    [token],
+    [authHeaders.Authorization],
   );
 
   const loadAll = useCallback(async () => {
-    if (!token) return;
+    if (!signedIn) return;
     setLoading(true);
     setAuthError("");
     try {
@@ -168,14 +168,14 @@ export function AdminPage() {
     } finally {
       setLoading(false);
     }
-  }, [apiCall, token]);
+  }, [apiCall, signedIn]);
 
   useEffect(() => {
-    if (token) void loadAll();
-  }, [token, loadAll]);
+    if (signedIn) void loadAll();
+  }, [signedIn, loadAll]);
 
   const logout = () => {
-    sessionStorage.removeItem(TOKEN_KEY);
+    if (email) { window.location.href = ACCESS_LOGOUT_URL; return; }
     setToken("");
     setArticles(null);
     setVideos(null);
@@ -362,7 +362,8 @@ export function AdminPage() {
   };
 
   // Màn hình đăng nhập bằng ADMIN_TOKEN (chỉ lưu trong sessionStorage)
-  if (!token || (authError && !articles)) {
+  if (checking) return <main className="grid min-h-dvh place-items-center text-soft">Đang kiểm tra đăng nhập…</main>;
+  if (!signedIn || (authError && !articles)) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-5 py-10">
         <form
@@ -371,7 +372,6 @@ export function AdminPage() {
             e.preventDefault();
             const t = String(new FormData(e.currentTarget).get("t") ?? "").trim();
             if (!t) return;
-            sessionStorage.setItem(TOKEN_KEY, t);
             setAuthError("");
             setMsg(null);
             setToken(t);
@@ -379,8 +379,17 @@ export function AdminPage() {
         >
           <p className="text-xs font-bold uppercase tracking-wide text-leaf">Quản trị nội dung</p>
           <h1 className="mt-1 text-2xl font-extrabold text-deep">Đăng nhập /admin</h1>
-          <p className="mt-2 text-sm text-soft">
-            Mã quản trị chỉ lưu trong phiên trình duyệt hiện tại và tự xoá khi đóng tab.
+          <a
+            href="/admin"
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-black/15 bg-white py-3 font-bold text-ink"
+          >
+            <span aria-hidden className="text-lg font-extrabold text-[#ea4335]">G</span> Đăng nhập bằng Gmail
+          </a>
+          <p className="mt-2 text-xs text-soft">
+            Chỉ Gmail quản trị được phép vào. Nếu bấm mà vẫn quay lại đây, Cloudflare Access chưa được bật.
+          </p>
+          <p className="mt-4 border-t border-black/10 pt-4 text-sm text-soft">
+            Hoặc dùng mã quản trị dự phòng (chỉ lưu trong phiên trình duyệt, tự xoá khi đóng tab).
           </p>
           <label className="mt-4 block text-sm font-bold text-ink" htmlFor="admin-token-input">
             Mã quản trị (ADMIN_TOKEN)
