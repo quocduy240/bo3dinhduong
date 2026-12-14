@@ -15,7 +15,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** Ghi sự kiện đo lường (không cookie). Dùng sendBeacon để không làm chậm thao tác. */
-export function track(name: "page_view" | "consult_click" | "consult_intent" | "zalo_open" | "copy_question" | "call_click" | "video_play" | "read_depth" | "search", label = "", value = 0) {
+export function track(name: "page_view" | "consult_click" | "consult_intent" | "zalo_open" | "copy_question" | "sponsor_copy" | "contact_reveal" | "call_click" | "video_play" | "read_depth" | "search", label = "", value = 0) {
   const body = JSON.stringify({ name, path: location.pathname, label, value });
   if (!navigator.sendBeacon?.("/api/events", new Blob([body], { type: "application/json" }))) {
     fetch("/api/events", { method: "POST", body, keepalive: true, headers: { "Content-Type": "application/json" } }).catch(() => {});

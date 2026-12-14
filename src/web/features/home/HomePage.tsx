@@ -9,6 +9,7 @@ import { ArticleCard } from "../articles/ArticleCard";
 import { FAQ } from "@shared/faq";
 import { RELATIONSHIP_NOTE, SITE_NAME } from "@shared/brand";
 import { PriceNote } from "../../shared/ui/PriceNote";
+import { Wm } from "../../shared/ui/Wm";
 
 const products = [
   { slug: "spirulina-chlorella", img: "/media/img/tao-spirulina-chlorella-that.jpg", name: "Tảo Spirulina Chlorella", role: "Đạm thực vật, diệp lục", note: "720 viên · 50/50 · phá vách" },
@@ -34,8 +35,8 @@ export function HomePage() {
               <span className="hidden md:block"><ConsultButton medium="home-hero" /></span>
             </div>
           </div>
-          <img src="/media/img/bo3-thuc-te.jpg" alt="Ảnh thật bộ 3 sản phẩm Duy Vo đang dùng" width="900" height="1200" fetchPriority="high"
-            className="mx-auto max-h-[460px] w-auto rounded-3xl object-cover shadow-xl" />
+          <Wm block className="mx-auto w-fit"><img src="/media/img/bo3-thuc-te.jpg" alt="Ảnh thật bộ 3 sản phẩm Duy Vo đang dùng" width="900" height="1200" fetchPriority="high"
+            className="mx-auto max-h-[460px] w-auto rounded-3xl object-cover shadow-xl" /></Wm>
         </div>
         <div className="mx-auto max-w-6xl px-4 pb-10"><TrustStrip /></div>
       </section>
@@ -46,7 +47,7 @@ export function HomePage() {
         <div className="-mx-4 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0">
           {products.map((p) => (
             <Link key={p.slug} to={`/bai-viet/${p.slug}`} className="group w-[72%] shrink-0 snap-start overflow-hidden rounded-3xl border border-black/10 bg-white transition hover:-translate-y-1 hover:shadow-lg sm:w-auto">
-              <img src={p.img} alt={`Ảnh thật ${p.name}`} loading="lazy" className="aspect-square w-full object-cover sm:aspect-[4/5]" />
+              <Wm block><img src={p.img} alt={`Ảnh thật ${p.name}`} loading="lazy" className="aspect-square w-full object-cover sm:aspect-[4/5]" /></Wm>
               <div className="p-4"><b className="block text-lg text-deep">{p.name}</b><span className="text-sm text-leaf">{p.role}</span><span className="block text-xs text-soft">{p.note}</span>
                 <span className="mt-2 inline-block text-sm font-bold text-deep group-hover:text-leaf">Đọc cẩm nang →</span></div>
             </Link>
@@ -68,8 +69,8 @@ export function HomePage() {
         <p className="mt-1 text-soft">Hãng đổi bao bì thường xuyên để chống hàng giả. Khi nhận hàng, đối chiếu 5 điểm sau với ảnh thật Duy Vo chụp.</p>
         <div className="mt-5 grid gap-5 md:grid-cols-[1fr_1.2fr] md:items-start">
           <Link to="/bai-viet/spirulina-chlorella#hai-mau-bao-bi" className="grid grid-cols-2 gap-2">
-            <figure><img src="/media/img/tao-mi-mau-cu-truoc.jpg" alt="Tảo Micro Ingredients mẫu cũ" width="560" height="939" loading="lazy" className="aspect-[3/4] w-full rounded-2xl object-cover" /><figcaption className="mt-1 text-center text-xs text-soft">Tảo: mẫu cũ</figcaption></figure>
-            <figure><img src="/media/img/tao-mi-mau-moi-truoc.jpg" alt="Tảo Micro Ingredients mẫu mới" width="560" height="876" loading="lazy" className="aspect-[3/4] w-full rounded-2xl object-cover" /><figcaption className="mt-1 text-center text-xs text-soft">Tảo: mẫu mới</figcaption></figure>
+            <figure><Wm block><img src="/media/img/tao-mi-mau-cu-truoc.jpg" alt="Tảo Micro Ingredients mẫu cũ" width="560" height="939" loading="lazy" className="aspect-[3/4] w-full rounded-2xl object-cover" /></Wm><figcaption className="mt-1 text-center text-xs text-soft">Tảo: mẫu cũ</figcaption></figure>
+            <figure><Wm block><img src="/media/img/tao-mi-mau-moi-truoc.jpg" alt="Tảo Micro Ingredients mẫu mới" width="560" height="876" loading="lazy" className="aspect-[3/4] w-full rounded-2xl object-cover" /></Wm><figcaption className="mt-1 text-center text-xs text-soft">Tảo: mẫu mới</figcaption></figure>
           </Link>
           <ol className="space-y-3">
             {[

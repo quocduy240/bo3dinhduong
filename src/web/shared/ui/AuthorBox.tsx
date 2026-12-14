@@ -15,6 +15,8 @@ export function AuthorBox({ updatedAt }: { updatedAt: string }) {
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold">
           <Link to="/cach-bien-soan" className="text-leaf underline">Cách Duy Vo biên soạn</Link>
           <a href={YT_CHANNEL} target="_blank" rel="noopener" className="text-leaf underline">Kênh YouTube</a>
+          <Link to="/giao-luu" className="text-leaf underline">Giao lưu với Duy Vo</Link>
+          <Link to="/tai-tro" className="text-[#c2410c] underline">Tài trợ Duy Vo</Link>
         </div>
       </div>
     </section>

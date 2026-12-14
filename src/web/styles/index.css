@@ -94,3 +94,15 @@ body { @apply bg-paper text-ink font-sans antialiased; }
 .ProseMirror .selectedCell { background: #fff3a8; }
 .ProseMirror img.ProseMirror-selectednode { outline: 3px solid var(--color-sun); }
 .ProseMirror table td, .ProseMirror table th { min-width: 4rem; }
+
+/* Dấu ấn "Duy Vo" trên ảnh: lớp chữ nổi, không sửa ảnh gốc, bật/tắt trong /admin */
+.wm { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
+.wm.wm-block { display: block; }
+.wm::after {
+  content: attr(data-wm); position: absolute; right: .65em; bottom: .55em; pointer-events: none;
+  font: 700 clamp(11px, 2.4vw, 15px)/1 var(--font-sans); letter-spacing: .02em; color: #fff; opacity: .88;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .55), 0 0 8px rgb(0 0 0 / .25);
+}
+.wm > img { display: block; }
+/* Chữ ký Duy Vo ở chân trang */
+.sig { font-weight: 800; letter-spacing: .01em; background: linear-gradient(90deg, var(--color-deep), var(--color-leaf)); -webkit-background-clip: text; background-clip: text; color: transparent; }

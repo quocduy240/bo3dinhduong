@@ -225,12 +225,27 @@ export function RichEditor({ value, onChange, onUpload, snippets }: {
 }
 
 /** Thu nhỏ ảnh về tối đa 1600px, xuất WebP để trang nhẹ; ảnh nhỏ hơn giữ nguyên định dạng. */
-export async function shrinkImage(file: File, max = 1600): Promise<Blob> {
+export async function shrinkImage(file: File, max = 1600, watermark: string | null = null): Promise<Blob> {
   const bmp = await createImageBitmap(file);
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
-  if (scale === 1 && file.size < 600_000) return file;
+  if (scale === 1 && file.size < 600_000 && !watermark) return file;
   const cv = document.createElement("canvas");
   cv.width = Math.round(bmp.width * scale); cv.height = Math.round(bmp.height * scale);
-  cv.getContext("2d")!.drawImage(bmp, 0, 0, cv.width, cv.height);
+  const ctx = cv.getContext("2d")!;
+  ctx.drawImage(bmp, 0, 0, cv.width, cv.height);
+  if (watermark && Math.min(cv.width, cv.height) >= 200) drawWatermark(ctx, cv.width, cv.height, watermark);
   return await new Promise<Blob>((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("Không nén được ảnh"))), "image/webp", 0.85));
+}
+
+/** In dấu ấn vào ảnh: chữ trắng có bóng mờ ở góc dưới phải, cỡ chữ theo kích thước ảnh. */
+export function drawWatermark(ctx: CanvasRenderingContext2D, w: number, h: number, text: string): void {
+  const size = Math.max(14, Math.round(Math.min(w, h) * 0.045));
+  const pad = Math.round(size * 0.8);
+  ctx.save();
+  ctx.font = `700 ${size}px "Be Vietnam Pro", system-ui, sans-serif`;
+  ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+  ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = Math.round(size * 0.35); ctx.shadowOffsetY = 1;
+  ctx.fillStyle = "rgba(255,255,255,.88)";
+  ctx.fillText(text, w - pad, h - pad);
+  ctx.restore();
 }

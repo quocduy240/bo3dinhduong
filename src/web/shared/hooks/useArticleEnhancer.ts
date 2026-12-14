@@ -10,7 +10,7 @@ import { LiteYouTube } from "../ui/LiteYouTube";
  * 2) biến <figure class="vid" data-yt> thành video phát tại chỗ
  * 3) liên kết ngoài mở tab mới
  */
-export function useArticleEnhancer(ref: RefObject<HTMLElement | null>, html: string | undefined, glossary: GlossaryTerm[] | undefined) {
+export function useArticleEnhancer(ref: RefObject<HTMLElement | null>, html: string | undefined, glossary: GlossaryTerm[] | undefined, watermark: string | null = null) {
   useEffect(() => {
     const root = ref.current;
     if (!root || !html) return;
@@ -22,6 +22,17 @@ export function useArticleEnhancer(ref: RefObject<HTMLElement | null>, html: str
       r.render(createElement(LiteYouTube, { id: f.dataset.yt!, title: f.dataset.title ?? "Video Duy Vo", start: Number(f.dataset.start) || 0 }));
       roots.push(r);
     });
+    // 4) dấu ấn "Duy Vo" trên ảnh trong bài (bỏ qua ảnh đã in dấu ấn khi tải lên: tên tệp có "-wm.")
+    if (watermark) {
+      root.querySelectorAll<HTMLImageElement>("img").forEach((img) => {
+        if (img.closest(".wm, figure.vid, a") || /-wm\.[a-z]+$/i.test(img.getAttribute("src") ?? "")) return;
+        const w = Number(img.getAttribute("width") ?? 0);
+        if (w && w < 160) return;
+        const span = document.createElement("span");
+        span.className = "wm"; span.dataset.wm = watermark;
+        img.replaceWith(span); span.append(img);
+      });
+    }
     root.querySelectorAll<HTMLAnchorElement>('a[href^="http"]').forEach((a) => {
       if (a.hostname !== location.hostname) { a.target = "_blank"; a.rel = "noopener"; }
     });
@@ -48,5 +59,5 @@ export function useArticleEnhancer(ref: RefObject<HTMLElement | null>, html: str
       }
     }
     return () => roots.forEach((r) => setTimeout(() => r.unmount()));
-  }, [ref, html, glossary]);
+  }, [ref, html, glossary, watermark]);
 }

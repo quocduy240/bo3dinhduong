@@ -77,6 +77,20 @@ export const STATIC_PAGES: Record<string, StaticPage> = {
     intro: "Nguồn thông tin, cách xếp mức bằng chứng, nguyên tắc tuân thủ và quy trình cập nhật có kiểm duyệt của chuyên trang.",
     type: "WebPage",
   },
+  "/tai-tro": {
+    title: "Tài trợ Duy Vo | Chăm sóc sức khoẻ chủ động",
+    description: "Đồng hành cùng Duy Vo: tài trợ giúp có thêm thời gian trải nghiệm thực tế, nghiên cứu và chia sẻ kiến thức chăm sóc sức khoẻ chủ động cho cộng đồng người Việt.",
+    h1: "Tài trợ Duy Vo",
+    intro: "Chuyển khoản ngân hàng (mã VietQR) hoặc PayPal. Chân thành cảm ơn quý nhà tài trợ.",
+    type: "WebPage",
+  },
+  "/giao-luu": {
+    title: "Giao lưu với Duy Vo | Chăm sóc sức khoẻ chủ động",
+    description: "Giao lưu, chia sẻ kinh nghiệm chăm sóc sức khoẻ chủ động qua ăn uống và lối sống cùng Duy Vo.",
+    h1: "Giao lưu với Duy Vo",
+    intro: "Mô tả nhu cầu, trả lời câu hỏi xác thực để nhận Zalo và email của Duy Vo.",
+    type: "WebPage",
+  },
   "/video": {
     title: "Video Duy Vo về bộ 3 dinh dưỡng | Chăm sóc sức khoẻ chủ động",
     description: "Video Duy Vo chia sẻ cách dùng thực tế tảo Spirulina Chlorella, cỏ lúa mì non và Organic Greens, tự cập nhật từ kênh YouTube @quocduy2401.",

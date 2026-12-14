@@ -18,7 +18,8 @@ export const adminMediaRoutes = new Hono<AppBindings>()
     if (!ext) throw new AppError("VALIDATION", "Chỉ nhận ảnh JPG, PNG hoặc WebP");
     if (file.size > MAX) throw new AppError("VALIDATION", "Ảnh lớn hơn 5 MB");
     const d = new Date();
-    const key = `img/up/${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}/${crypto.randomUUID().slice(0, 12)}.${ext}`;
+    const mark = form?.get("wm") === "1" ? "-wm" : ""; // ảnh đã in dấu ấn: giao diện không phủ thêm lớp chữ
+    const key = `img/up/${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}/${crypto.randomUUID().slice(0, 12)}${mark}.${ext}`;
     await c.env.MEDIA.put(key, await file.arrayBuffer(), { httpMetadata: { contentType: file.type } });
     return c.json({ url: `/media/${key}` }, 201);
   });

@@ -14,11 +14,13 @@ import {
 } from "@shared/contracts";
 import { normalizeVi, slugify } from "@shared/text";
 import { ProductConsultBlock } from "../../shared/ui/ProductConsultBlock";
+import { DuyVoPanel } from "./DuyVoPanel";
+import type { PublicDuyVoSettings } from "@shared/duyvo";
 import { formatSeconds, sanitizePreviewHtml } from "@shared/sanitizePreviewHtml";
 
 const TOPIC_ENTRIES = Object.entries(TOPICS) as [Topic, string][];
 
-type Tab = "articles" | "videos" | "alerts";
+type Tab = "articles" | "videos" | "alerts" | "duyvo";
 type ArticleFilter = "all" | ArticleStatus;
 type VideoFilter = "all" | VideoStatus;
 
@@ -234,9 +236,13 @@ export function AdminPage() {
   }, [videos, videoFilter]);
 
   const uploadImage = async (file: File): Promise<string> => {
-    const blob = await shrinkImage(file);
+    // Dấu ấn in vào ảnh theo cài đặt "Duy Vo" (tab Duy Vo); lỗi tải cài đặt thì tải ảnh như thường
+    const s = await fetch("/api/settings").then((r) => (r.ok ? (r.json() as Promise<PublicDuyVoSettings>) : null)).catch(() => null);
+    const wm = s?.watermark.enabled && s.watermark.burnInUploads ? s.watermark.text : null;
+    const blob = await shrinkImage(file, 1600, wm);
     const fd = new FormData();
     fd.append("file", blob, file.name);
+    if (wm) fd.append("wm", "1");
     const res = await fetch("/api/admin/media", { method: "POST", headers: authHeaders, body: fd });
     const j = (await res.json().catch(() => ({}))) as { url?: string; error?: { message?: string } };
     if (!res.ok || !j.url) throw new Error(j.error?.message ?? `Tải ảnh lỗi ${res.status}`);
@@ -441,7 +447,7 @@ export function AdminPage() {
             </button>
           </div>
         </div>
-        <nav className="mx-auto grid max-w-4xl grid-cols-3 border-t border-black/5 px-4">
+        <nav className="mx-auto grid max-w-4xl grid-cols-4 border-t border-black/5 px-4">
           <button
             type="button"
             onClick={() => {
@@ -486,6 +492,19 @@ export function AdminPage() {
             >
               {alertCount}
             </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTab("duyvo");
+              setEditing(null);
+              setMsg(null);
+            }}
+            className={`border-b-2 py-2.5 text-sm font-bold ${
+              tab === "duyvo" ? "border-deep text-deep" : "border-transparent text-soft"
+            }`}
+          >
+            Duy Vo
           </button>
         </nav>
       </header>
@@ -1085,6 +1104,9 @@ export function AdminPage() {
             </div>
           </section>
         )}
+
+        {/* TAB 4: DẤU ẤN, TÀI TRỢ, GIAO LƯU DUY VO */}
+        {tab === "duyvo" && <DuyVoPanel apiCall={apiCall} />}
 
         {/* TAB 3: CẢNH BÁO LINK HỎNG & BÀI CŨ QUÁ 12 THÁNG */}
         {tab === "alerts" && (

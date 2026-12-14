@@ -12,6 +12,7 @@ import { LiteYouTube } from "../../shared/ui/LiteYouTube";
 import { ArticleCard } from "./ArticleCard";
 import { ImageViewer, type ViewerImage } from "../../shared/ui/ImageViewer";
 import { AuthorBox } from "../../shared/ui/AuthorBox";
+import { useWatermarkText } from "../../shared/hooks/usePublicSettings";
 
 export function ArticlePage({ embed = false }: { embed?: boolean }) {
   const { slug = "" } = useParams();
@@ -20,7 +21,8 @@ export function ArticlePage({ embed = false }: { embed?: boolean }) {
   const body = useRef<HTMLDivElement>(null);
   const progress = useReadingProgress(slug);
   useSeo(a?.title ?? "", a?.excerpt);
-  useArticleEnhancer(body, a?.contentHtml, glossary);
+  const wm = useWatermarkText();
+  useArticleEnhancer(body, a?.contentHtml, glossary, wm);
   const [images, setImages] = useState<ViewerImage[]>([]);
   const [viewer, setViewer] = useState<number | null>(null);
   const [tocOpen, setTocOpen] = useState(false);

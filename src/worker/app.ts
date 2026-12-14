@@ -17,6 +17,8 @@ import { updateRoutes } from "./modules/updates/http/routes";
 import { healthRoutes } from "./modules/health/http/routes";
 import { accessEmail } from "./core/http/auth";
 import { adminMediaRoutes } from "./modules/media/adminRoutes";
+import { adminSettingsRoutes, settingsRoutes } from "./modules/settings/http/routes";
+import { adminContactRoutes, contactRoutes } from "./modules/contact/http/routes";
 
 /**
  * Modular monolith: mỗi module tự chứa (domain → application → infrastructure → http)
@@ -44,6 +46,10 @@ export function createApp() {
     .route("/admin/updates", updateRoutes)
     .route("/admin/health", healthRoutes)
     .route("/admin/media", adminMediaRoutes)
+    .route("/settings", settingsRoutes)
+    .route("/contact", contactRoutes)
+    .route("/admin/settings", adminSettingsRoutes)
+    .route("/admin/contact-requests", adminContactRoutes)
     // Kiểm tra phiên đăng nhập Gmail (Cloudflare Access) để giao diện /admin vào thẳng, không cần mã
     .get("/admin/me", async (c) => {
       const email = await accessEmail(c);
