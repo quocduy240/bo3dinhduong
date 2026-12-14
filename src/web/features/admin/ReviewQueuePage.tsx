@@ -61,7 +61,21 @@ export function ReviewQueuePage() {
     <main className="mx-auto max-w-2xl px-4 py-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-extrabold text-deep">Hàng chờ duyệt ({items?.length ?? 0})</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Mở trang chủ trong tab mới"
+            className="inline-flex items-center gap-1 rounded-full border border-leaf/30 bg-panel px-3 py-1.5 text-sm font-semibold text-leaf transition hover:bg-leaf/15"
+          >
+            <span>Xem trang</span>
+            <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+              <polyline points="15 3 21 3 21 9" />
+              <line x1="10" y1="14" x2="21" y2="3" />
+            </svg>
+          </a>
           <Link to="/admin" className="rounded-full border px-3 py-1.5 text-sm font-semibold text-deep">Bài &amp; Video</Link>
           <button onClick={() => call("/run", { method: "POST" }).then(load).catch((e: Error) => setMsg(e.message))} className="rounded-full border px-3 py-1.5 text-sm">Tìm nghiên cứu mới</button>
         </div>
