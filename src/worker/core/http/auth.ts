@@ -20,6 +20,13 @@ export async function safeEqual(a: string, b: string): Promise<boolean> {
 export async function accessEmail(c: Parameters<MiddlewareHandler<AppBindings>>[0]): Promise<string | null> {
   const { ACCESS_TEAM_DOMAIN: teamDomain, ACCESS_AUD: aud } = c.env;
   if (!teamDomain || !aud) return null;
+  const method = c.req.method.toUpperCase();
+  if (method !== "GET" && method !== "HEAD") {
+    const origin = c.req.header("Origin");
+    const reqOrigin = new URL(c.req.url).origin;
+    if (origin && origin !== reqOrigin) return null;
+    if (c.req.header("Sec-Fetch-Site") === "cross-site") return null;
+  }
   const jwt = c.req.header("Cf-Access-Jwt-Assertion")
     ?? /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(c.req.header("Cookie") ?? "")?.[1];
   if (!jwt) return null;

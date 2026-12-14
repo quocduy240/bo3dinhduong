@@ -468,6 +468,7 @@ export function AdminPage() {
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-4 py-3">
           <div className="min-w-0">
             <h1 className="truncate text-lg font-extrabold text-deep">Quản trị Bộ 3</h1>
+            {email && <p className="truncate text-[11px] font-medium text-soft">{email}</p>}
           </div>
           <div className="flex items-center gap-2 text-sm">
             <Link

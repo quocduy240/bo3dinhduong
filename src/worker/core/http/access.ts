@@ -12,6 +12,13 @@ const decodeJson = <T>(s: string): T => JSON.parse(new TextDecoder().decode(b64u
 
 export interface AccessClaims { email?: string; aud?: string | string[]; exp?: number; nbf?: number; iss?: string }
 
+const TEAM_DOMAIN_RE = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
+
+export function normalizeTeamDomain(raw: string | undefined): string | null {
+  const clean = (raw ?? "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "").toLowerCase();
+  return clean && TEAM_DOMAIN_RE.test(clean) ? clean : null;
+}
+
 async function getKeys(teamDomain: string, fetcher: typeof fetch): Promise<Jwk[]> {
   const hit = keyCache.get(teamDomain);
   if (hit && Date.now() - hit.at < 10 * 60_000) return hit.keys;
@@ -27,6 +34,8 @@ export async function verifyAccessJwt(
   jwt: string,
   opts: { teamDomain: string; aud: string; allowedEmails: string[]; now?: number; fetcher?: typeof fetch },
 ): Promise<string | null> {
+  const teamDomain = normalizeTeamDomain(opts.teamDomain);
+  if (!teamDomain) return null;
   const parts = jwt.split(".");
   if (parts.length !== 3) return null;
   const [h, p, s] = parts as [string, string, string];
@@ -37,10 +46,10 @@ export async function verifyAccessJwt(
   const auds = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
   if (!auds.includes(opts.aud)) return null;
   if (!claims.exp || claims.exp < now || (claims.nbf && claims.nbf > now + 60)) return null;
-  if (claims.iss && claims.iss !== `https://${opts.teamDomain}`) return null;
-  const email = (claims.email ?? "").toLowerCase();
+  if (claims.iss !== `https://${teamDomain}`) return null;
+  const email = (claims.email ?? "").trim().toLowerCase();
   if (!email || !opts.allowedEmails.includes(email)) return null;
-  const jwk = (await getKeys(opts.teamDomain, opts.fetcher ?? fetch)).find((k) => k.kid === header.kid);
+  const jwk = (await getKeys(teamDomain, opts.fetcher ?? fetch)).find((k) => k.kid === header.kid);
   if (!jwk) return null;
   const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64url(s), new TextEncoder().encode(`${h}.${p}`));
