@@ -6,6 +6,7 @@ import { buildVietQr } from "@shared/vietqr";
 import { useSeo } from "../../shared/hooks/useSeo";
 import { usePublicSettings } from "../../shared/hooks/usePublicSettings";
 import { track } from "../../shared/api/client";
+import { VideoShowcase } from "./VideoShowcase";
 
 const AMOUNTS = [50_000, 100_000, 200_000, 500_000] as const;
 const fmt = (n: number) => `${n.toLocaleString("vi-VN")}đ`;
@@ -62,6 +63,8 @@ export function SponsorPage() {
           <img src="/media/img/duy-vo-chan-dung.jpg" alt="Duy Vo" width="320" height="320" className="mx-auto h-48 w-48 rounded-full object-cover shadow-xl ring-8 ring-white md:h-60 md:w-60" />
         </div>
       </section>
+
+      {s.videos.enabled && s.videos.items.length > 0 && <VideoShowcase data={s.videos} />}
 
       <section className="mx-auto max-w-5xl px-4 py-10">
         <h2 className="text-2xl font-extrabold text-deep">Khoản tài trợ của bạn giúp gì</h2>

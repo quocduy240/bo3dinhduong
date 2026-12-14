@@ -1,6 +1,7 @@
 // src/web/features/admin/DuyVoPanel.tsx
 import { useEffect, useState, type ReactNode } from "react";
-import { CONTACT_TOPICS, type ContactRequestDto, type DuyVoSettings } from "@shared/duyvo";
+import { CONTACT_TOPICS, type ContactRequestDto, type DuyVoSettings, type SponsorVideo } from "@shared/duyvo";
+import { parseChapters, parseExpanded, youtubeId } from "@shared/videoChapters";
 
 type ApiCall = <T>(path: string, init?: RequestInit) => Promise<T>;
 
@@ -48,7 +49,7 @@ export function DuyVoPanel({ apiCall }: { apiCall: ApiCall }) {
 
   if (!s) return <p className="p-4 text-soft">{msg?.text ?? "Đang tải cài đặt…"}</p>;
 
-  const up = <K extends "watermark" | "sponsor" | "contact">(k: K, patch: Partial<DuyVoSettings[K]>) => setS({ ...s, [k]: { ...s[k], ...patch } });
+  const up = <K extends "watermark" | "sponsor" | "contact" | "videos">(k: K, patch: Partial<DuyVoSettings[K]>) => setS({ ...s, [k]: { ...s[k], ...patch } });
 
   const save = async () => {
     setSaving(true); setMsg(null);
@@ -101,6 +102,15 @@ export function DuyVoPanel({ apiCall }: { apiCall: ApiCall }) {
         <Field label="Lời giới thiệu trang giao lưu"><textarea className={input} rows={3} maxLength={800} value={s.contact.intro} onChange={(e) => up("contact", { intro: e.target.value })} /></Field>
       </Card>
 
+      <Card title="Video trên trang tài trợ">
+        <Toggle on={s.videos.enabled} onChange={(v) => up("videos", { enabled: v })} label="Hiện thư viện video" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Tiêu đề khối video"><input className={input} value={s.videos.heading} onChange={(e) => up("videos", { heading: e.target.value })} /></Field>
+          <Field label="Lời dẫn"><input className={input} value={s.videos.intro} onChange={(e) => up("videos", { intro: e.target.value })} /></Field>
+        </div>
+        <VideoListEditor items={s.videos.items} onChange={(items) => up("videos", { items })} />
+      </Card>
+
       <div className="sticky bottom-3 flex items-center gap-3 rounded-2xl bg-white/95 p-3 shadow-lg backdrop-blur">
         <button type="button" onClick={() => void save()} disabled={saving} className="rounded-full bg-deep px-5 py-2.5 font-bold text-white disabled:opacity-60">{saving ? "Đang lưu…" : "Lưu cài đặt"}</button>
         {msg && <span className={`text-sm ${msg.kind === "ok" ? "text-leaf" : "text-[#b4361b]"}`}>{msg.text}</span>}
@@ -124,6 +134,58 @@ export function DuyVoPanel({ apiCall }: { apiCall: ApiCall }) {
           </ul>
         )}
       </Card>
+    </div>
+  );
+}
+
+const EMPTY_VIDEO: SponsorVideo = { youtubeId: "", title: "", duration: "", summary: "", chaptersText: "", expandedText: "" };
+
+/** Danh sách video: dán link YouTube, nhập mốc thời gian (dán từ mô tả YouTube) và bản mở rộng; sắp xếp thứ tự. */
+function VideoListEditor({ items, onChange }: { items: SponsorVideo[]; onChange: (items: SponsorVideo[]) => void }) {
+  const set = (i: number, patch: Partial<SponsorVideo>) => onChange(items.map((v, j) => (j === i ? { ...v, ...patch } : v)));
+  const move = (i: number, d: number) => {
+    const j = i + d; if (j < 0 || j >= items.length) return;
+    const next = [...items]; [next[i], next[j]] = [next[j]!, next[i]!]; onChange(next);
+  };
+  return (
+    <div className="space-y-4">
+      {items.map((v, i) => {
+        const ch = parseChapters(v.chaptersText).length;
+        const ex = parseExpanded(v.expandedText).length;
+        return (
+          <div key={`${v.youtubeId}-${i}`} className="rounded-2xl border border-black/10 bg-paper p-3">
+            <div className="flex items-center gap-2">
+              {v.youtubeId && <img src={`https://i.ytimg.com/vi/${v.youtubeId}/mqdefault.jpg`} alt="" className="h-12 w-20 rounded-lg object-cover" />}
+              <b className="text-sm text-deep">Video {i + 1}</b>
+              <span className="ml-auto flex gap-1">
+                <button type="button" onClick={() => move(i, -1)} className="rounded-lg bg-white px-2 py-1 text-xs" aria-label="Lên">↑</button>
+                <button type="button" onClick={() => move(i, 1)} className="rounded-lg bg-white px-2 py-1 text-xs" aria-label="Xuống">↓</button>
+                <button type="button" onClick={() => confirm("Bỏ video này khỏi trang?") && onChange(items.filter((_, j) => j !== i))} className="rounded-lg bg-white px-2 py-1 text-xs text-[#b4361b]">Bỏ</button>
+              </span>
+            </div>
+            <div className="mt-2 grid gap-3 sm:grid-cols-[1fr_8rem]">
+              <Field label="Link hoặc mã video YouTube" hint={v.youtubeId ? `Mã: ${v.youtubeId}` : "Dán link youtu.be/... hoặc youtube.com/watch?v=..."}>
+                <input className={input} defaultValue={v.youtubeId}
+                  onBlur={(e) => { const id = youtubeId(e.target.value); if (id) { set(i, { youtubeId: id }); e.target.value = id; } }} />
+              </Field>
+              <Field label="Thời lượng"><input className={input} placeholder="41:10" value={v.duration} onChange={(e) => set(i, { duration: e.target.value })} /></Field>
+            </div>
+            <div className="mt-3 space-y-3">
+              <Field label="Tiêu đề"><input className={input} value={v.title} onChange={(e) => set(i, { title: e.target.value })} /></Field>
+              <Field label="Tóm tắt"><textarea className={input} rows={2} value={v.summary} onChange={(e) => set(i, { summary: e.target.value })} /></Field>
+              <Field label={`Mốc thời gian (${ch} mốc)`} hint='Mỗi dòng: "06:00 | Nhãn mốc | Giải thích thêm". Dán thẳng danh sách mốc từ mô tả YouTube cũng được.'>
+                <textarea className={`${input} font-mono text-[13px]`} rows={5} value={v.chaptersText} onChange={(e) => set(i, { chaptersText: e.target.value })} />
+              </Field>
+              <Field label={`Bản mở rộng nội dung (${ex} mục)`} hint='Dòng "## Tiêu đề" mở một mục; các đoạn cách nhau một dòng trống.'>
+                <textarea className={input} rows={6} value={v.expandedText} onChange={(e) => set(i, { expandedText: e.target.value })} />
+              </Field>
+            </div>
+          </div>
+        );
+      })}
+      {items.length < 12 && (
+        <button type="button" onClick={() => onChange([...items, { ...EMPTY_VIDEO }])} className="rounded-full border border-deep/20 px-4 py-2 text-sm font-bold text-deep">+ Thêm video</button>
+      )}
     </div>
   );
 }

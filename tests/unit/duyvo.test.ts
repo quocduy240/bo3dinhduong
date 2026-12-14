@@ -11,6 +11,7 @@ const full: DuyVoSettings = {
   watermark: { enabled: true, text: "Duy Vo", burnInUploads: true },
   sponsor: { enabled: true, bankName: "Vietcombank", bankBin: "970436", accountName: "VO QUOC DUY", accountNumber: "0071000629172", transferNote: "Tai tro", paypalEmail: "a@b.com", message: "m" },
   contact: { enabled: true, zalo: "0946778933", email: "duy@example.com", intro: "xin chào" },
+  videos: { enabled: true, heading: "h", intro: "i", items: [] },
   updatedAt: "2026-12-14T00:00:00.000Z",
 };
 

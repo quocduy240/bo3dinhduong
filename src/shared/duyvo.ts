@@ -30,10 +30,30 @@ export interface ContactSettings {
   intro: string;
 }
 
+export interface SponsorVideo {
+  youtubeId: string;
+  title: string;
+  /** Ví dụ "41:10". */
+  duration: string;
+  summary: string;
+  /** Mỗi dòng "06:00 | Nhãn | Giải thích" (dán được từ mô tả YouTube). */
+  chaptersText: string;
+  /** Bản mở rộng: "## Tiêu đề" mở mục, đoạn cách nhau dòng trống. */
+  expandedText: string;
+}
+
+export interface VideoShowcaseSettings {
+  enabled: boolean;
+  heading: string;
+  intro: string;
+  items: SponsorVideo[];
+}
+
 export interface DuyVoSettings {
   watermark: WatermarkSettings;
   sponsor: SponsorSettings;
   contact: ContactSettings;
+  videos: VideoShowcaseSettings;
   updatedAt: string;
 }
 
@@ -42,6 +62,7 @@ export interface PublicDuyVoSettings {
   watermark: WatermarkSettings;
   sponsor: SponsorSettings;
   contact: { enabled: boolean; intro: string };
+  videos: VideoShowcaseSettings;
 }
 
 export const CONTACT_TOPICS = {

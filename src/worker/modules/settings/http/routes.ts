@@ -28,6 +28,19 @@ const schema = z.object({
     email: z.union([z.literal(""), z.string().trim().email("Email không hợp lệ")]),
     intro: text(800),
   }),
+  videos: z.object({
+    enabled: z.boolean(),
+    heading: text(160),
+    intro: text(800),
+    items: z.array(z.object({
+      youtubeId: z.string().trim().regex(/^[\w-]{11}$/, "Mã video YouTube gồm 11 ký tự"),
+      title: text(200),
+      duration: z.string().trim().regex(/^(\d{1,2}(:\d{2}){1,2})?$/, "Thời lượng dạng 41:10 hoặc 1:57:01"),
+      summary: text(1000),
+      chaptersText: text(5000),
+      expandedText: text(8000),
+    })).max(12, "Tối đa 12 video"),
+  }),
 });
 
 const repo = (env: AppBindings["Bindings"]) => new D1SettingsRepository(env.DB);
