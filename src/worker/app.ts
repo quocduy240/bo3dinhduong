@@ -21,7 +21,7 @@ import { authApiRoutes, authCallbackRoutes } from "./modules/auth/routes";
 import { adminMediaRoutes } from "./modules/media/adminRoutes";
 import { adminSettingsRoutes, settingsRoutes } from "./modules/settings/http/routes";
 import { adminContactRoutes, contactRoutes } from "./modules/contact/http/routes";
-import { adminDiagramRoutes, diagramRoutes } from "./modules/diagrams/http/routes";
+import { adminDiagramRoutes, diagramRoutes, publicDiagramRoutes } from "./modules/diagrams/http/routes";
 
 /**
  * Modular monolith: mỗi module tự chứa (domain → application → infrastructure → http)
@@ -54,6 +54,7 @@ export function createApp() {
     .route("/contact", contactRoutes)
     .route("/admin/settings", adminSettingsRoutes)
     .route("/admin/contact-requests", adminContactRoutes)
+    .route("/diagrams", publicDiagramRoutes)
     .route("/admin/diagrams", adminDiagramRoutes)
     // Kiểm tra phiên đăng nhập Gmail (Google OAuth 2.0 hoặc Cloudflare Access) để giao diện /admin vào thẳng
     .get("/admin/me", async (c) => {

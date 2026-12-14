@@ -5,6 +5,8 @@ import { useApi } from "../../shared/hooks/useApi";
 import { useSeo } from "../../shared/hooks/useSeo";
 import { normalizeVi } from "@shared/text";
 import { LiteYouTube } from "../../shared/ui/LiteYouTube";
+import { usePublicDiagrams } from "../../shared/hooks/usePublicDiagrams";
+import { BUILT_IN_DIAGRAMS, VisualDiagramSpotlight } from "../../shared/ui/BuiltInEditorialDiagrams";
 import { LEVELS } from "../library/LibraryPage";
 import { COMING, COMPARE, MYTHS, NUTRIENTS, PATHS, PRODUCT_TAG, QUALITY_CHAIN, SECTIONS, TOPIC_ICON } from "./data";
 
@@ -24,7 +26,18 @@ export function KnowledgePage() {
   const { data: gl } = useApi<GlossaryTerm[]>("/glossary");
   const { data: refs } = useApi<ReferenceDto[]>("/references");
   const { data: vids } = useApi<VideoDto[]>("/videos/latest?limit=3");
+  const { diagrams, matchDiagram } = usePublicDiagrams();
   const [q, setQ] = useState("");
+
+  const dailyDiagram = useMemo(() => {
+    const meta = BUILT_IN_DIAGRAMS[0]!;
+    return matchDiagram({ slugs: meta.matchSlugs, keywords: meta.matchKeywords });
+  }, [matchDiagram]);
+
+  const qualityDiagram = useMemo(() => {
+    const meta = BUILT_IN_DIAGRAMS[1]!;
+    return matchDiagram({ slugs: meta.matchSlugs, keywords: meta.matchKeywords });
+  }, [matchDiagram]);
 
   const byTopic = useMemo(() => {
     const m = new Map<Topic, ArticleSummary[]>();
@@ -93,6 +106,11 @@ export function KnowledgePage() {
                 </ol>
               </div>))}
           </div>
+          <VisualDiagramSpotlight
+            builtInKey="daily-schedule"
+            liveDiagram={dailyDiagram}
+            eyebrow="Sơ đồ tóm tắt nhanh · Lịch dùng hằng ngày"
+          />
         </section>
 
         {/* So sánh */}
@@ -150,6 +168,11 @@ export function KnowledgePage() {
         {/* Chất lượng */}
         <section>
           <H2 id="chat-luong" kicker="Chất lượng là vàng">Chuỗi chất lượng: từ nguồn nuôi đến ly nước</H2>
+          <VisualDiagramSpotlight
+            builtInKey="quality-chain"
+            liveDiagram={qualityDiagram}
+            eyebrow={`Sơ đồ quy trình${diagrams.length ? ` · ${diagrams.length} sơ đồ trong kho` : ""}`}
+          />
           <ol className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {QUALITY_CHAIN.map((s, i) => (
               <li key={s.step}><Link to={s.link} className="flex h-full gap-3 rounded-2xl bg-panel p-4 transition hover:bg-[#e3f0dd]">

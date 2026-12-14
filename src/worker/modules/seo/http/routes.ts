@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { AppBindings } from "../../../core/env";
 import { cached } from "../../../core/http/cache";
 
-const STATIC = ["", "kien-thuc", "thu-vien-tai-lieu", "video", "cach-bien-soan"];
+const STATIC = ["", "kien-thuc", "thu-vien-tai-lieu", "video", "so-do", "cach-bien-soan"];
 
 export const seoRoutes = new Hono<AppBindings>()
   .get("/robots.txt", (c) =>

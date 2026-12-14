@@ -5,9 +5,11 @@ import { normalizeVi } from "@shared/text";
 import type { VideoChapter } from "@shared/videoChapters";
 import { track } from "../../shared/api/client";
 import { useApi } from "../../shared/hooks/useApi";
+import { usePublicDiagrams } from "../../shared/hooks/usePublicDiagrams";
 import { usePublicSettings } from "../../shared/hooks/usePublicSettings";
 import { useSeo } from "../../shared/hooks/useSeo";
 import { YT_CHANNEL } from "../../shared/ui/config";
+import { ImageViewer } from "../../shared/ui/ImageViewer";
 import { VideoShowcase } from "../duyvo/VideoShowcase";
 import {
   VIDEO_TOPIC_META,
@@ -263,6 +265,7 @@ export function VideosPage() {
   );
   const { data, error } = useApi<VideoDto[]>("/videos/latest?limit=24");
   const settings = usePublicSettings();
+  const { matchDiagram } = usePublicDiagrams();
 
   const [topic, setTopic] = useState<TopicFilter>("all");
   const [query, setQuery] = useState("");
@@ -273,6 +276,8 @@ export function VideosPage() {
   const [activeChapterSec, setActiveChapterSec] = useState<number | null>(null);
   const [inView, setInView] = useState(true);
   const [pipClosed, setPipClosed] = useState(false);
+  const [zoomDiagram, setZoomDiagram] = useState<{ src: string; alt: string } | null>(null);
+  const [diagramExpanded, setDiagramExpanded] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const wide = useWideDesktop();
@@ -308,6 +313,21 @@ export function VideosPage() {
   }, [filtered, selectedId]);
 
   const activeGuide = useMemo(() => (activeVideo ? getVideoGuide(activeVideo) : null), [activeVideo]);
+
+  const activeDiagram = useMemo(() => {
+    if (!activeVideo) return null;
+    const topicKeywords: Record<string, string[]> = {
+      tao: ["spirulina", "chlorella", "tao"],
+      co: ["co lua mi", "wheatgrass"],
+      greens: ["organic greens", "sieu thuc pham", "greens"],
+      bo3: ["lich uong", "bo 3", "huong dan dung"],
+    };
+    const safeId = activeVideo.youtubeId.toLowerCase().replace(/[^a-z0-9-]/g, "");
+    return matchDiagram({
+      slugs: [`video-${safeId}`, safeId],
+      keywords: topicKeywords[activeVideo.topic] ?? topicKeywords.bo3,
+    });
+  }, [activeVideo, matchDiagram]);
 
   useEffect(() => {
     const el = stageRef.current;
@@ -661,6 +681,68 @@ export function VideosPage() {
                     </Link>
                   </div>
                 </div>
+
+                {/* Sơ đồ / Infographic tóm tắt nhanh video (tự động đồng bộ từ mermaid.duyvo.win) */}
+                {activeDiagram && activeDiagram.hasPng && (
+                  <div className="mt-4 overflow-hidden rounded-xl border border-black/10 bg-[#FBF9F5]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-leaf">
+                          Sơ đồ tóm tắt nhanh · {activeDiagram.engine === "infographic" ? "Infographic" : "Mermaid"}
+                        </p>
+                        <p className="truncate text-sm font-extrabold text-deep">{activeDiagram.title}</p>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs font-bold">
+                        <button
+                          type="button"
+                          onClick={() => setDiagramExpanded((v) => !v)}
+                          className="rounded-lg border border-black/15 bg-white px-3 py-1.5 text-deep hover:border-deep/40"
+                        >
+                          {diagramExpanded ? "Thu gọn" : "Xem sơ đồ tóm tắt"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setZoomDiagram({ src: activeDiagram.embedUrl, alt: activeDiagram.title })
+                          }
+                          className="rounded-lg bg-deep px-3 py-1.5 text-white"
+                        >
+                          Phóng to
+                        </button>
+                      </div>
+                    </div>
+                    {diagramExpanded && (
+                      <div className="border-t border-black/8 bg-white p-3">
+                        <img
+                          src={activeDiagram.embedUrl}
+                          alt={activeDiagram.title}
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          onClick={() =>
+                            setZoomDiagram({ src: activeDiagram.embedUrl, alt: activeDiagram.title })
+                          }
+                          className="mx-auto max-h-[460px] w-full cursor-zoom-in rounded-lg object-contain"
+                        />
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-soft">
+                          <span>Chạm vào sơ đồ để phóng to đọc chi tiết</span>
+                          <div className="flex items-center gap-3 font-semibold">
+                            <a
+                              href={activeDiagram.embedUrl}
+                              download={`${activeDiagram.slug}.png`}
+                              className="text-deep hover:underline"
+                            >
+                              Tải ảnh PNG
+                            </a>
+                            <Link to="/so-do" className="text-leaf hover:underline">
+                              Xem kho sơ đồ →
+                            </Link>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -853,6 +935,9 @@ export function VideosPage() {
             <b className="text-deep">Lưu ý minh bạch:</b> Các video ghi lại trải nghiệm thực tế và góc nhìn lối sống của Duy Vo, không thay thế chẩn đoán hay chỉ định của bác sĩ. Muốn xem dẫn chứng khoa học gốc cho từng thành phần, mời đọc thêm ở Bản đồ kiến thức hoặc Thư viện tài liệu.
           </p>
           <div className="flex shrink-0 flex-wrap gap-2 text-sm font-bold">
+            <Link to="/so-do" className="rounded-full border border-deep/20 bg-white px-4 py-2 text-deep hover:bg-panel">
+              Kho sơ đồ
+            </Link>
             <Link to="/kien-thuc" className="rounded-full border border-deep/20 bg-white px-4 py-2 text-deep hover:bg-panel">
               Bản đồ kiến thức
             </Link>
@@ -862,6 +947,15 @@ export function VideosPage() {
           </div>
         </div>
       </section>
+
+      {zoomDiagram && (
+        <ImageViewer
+          images={[zoomDiagram]}
+          index={0}
+          onClose={() => setZoomDiagram(null)}
+          onIndex={() => undefined}
+        />
+      )}
     </main>
   );
 }

@@ -31,9 +31,12 @@ export async function prerenderArticle(c: Context<AppBindings>) {
     author: { "@type": "Person", name: "Duy Vo", url: "https://www.youtube.com/@quocduy2401" },
     publisher: { "@type": "Organization", name: SITE_NAME, url: c.env.SITE_URL },
   };
+  const ogDims = image.endsWith(".og.png")
+    ? `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">`
+    : "";
   const head = `<meta name="description" content="${esc(a.excerpt)}"><link rel="canonical" href="${url}">
 <meta property="og:type" content="article"><meta property="og:title" content="${esc(a.title)}">
-<meta property="og:description" content="${esc(a.excerpt)}"><meta property="og:image" content="${image}"><meta property="og:url" content="${url}">
+<meta property="og:description" content="${esc(a.excerpt)}"><meta property="og:image" content="${image}">${ogDims}<meta property="og:url" content="${url}">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
   return new HTMLRewriter()
@@ -97,6 +100,13 @@ export const STATIC_PAGES: Record<string, StaticPage> = {
     description: "Video Duy Vo chia sẻ cách dùng thực tế tảo Spirulina Chlorella, cỏ lúa mì non và Organic Greens, tự cập nhật từ kênh YouTube @quocduy2401.",
     h1: "Video Duy Vo",
     intro: "Video dùng sản phẩm thật từ kênh YouTube Duy Vo, tự cập nhật khi có video mới.",
+    type: "CollectionPage",
+  },
+  "/so-do": {
+    title: "Kho sơ đồ & Infographic Bộ 3 dinh dưỡng | Chăm sóc sức khoẻ chủ động",
+    description: "Bộ sưu tập sơ đồ trực quan và infographic tiếng Việt về lịch dùng Bộ 3, chuỗi chất lượng kiểm nghiệm, mức bằng chứng và kiến thức tảo, cỏ lúa mì, Organic Greens.",
+    h1: "Kho sơ đồ & Infographic",
+    intro: "Sơ đồ trực quan và infographic tóm tắt ngắn gọn giúp nắm nhanh kiến thức Bộ 3 dinh dưỡng xanh, chạm để phóng to hoặc tải về điện thoại.",
     type: "CollectionPage",
   },
 };

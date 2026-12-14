@@ -25,7 +25,8 @@ export function Layout() {
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
           <Link to="/" className="flex min-w-0 items-center gap-2 font-extrabold text-deep"><img src="/icon.svg" alt="" width="28" height="28" /><span className="truncate">{SITE_NAME}</span></Link>
           <nav className="ml-6 hidden gap-5 text-sm font-semibold md:flex">
-            {tabs.map(([to, label]) => <NavLink key={to} to={to} end className={({ isActive }) => (isActive ? "text-leaf" : "text-soft hover:text-ink")}>{label}</NavLink>)}
+            {tabs.map(([to, label]) => <NavLink key={to} to={to} end className={({ isActive }) => (`whitespace-nowrap shrink-0 ${isActive ? "text-leaf" : "text-soft hover:text-ink"}`)}>{label}</NavLink>)}
+            <NavLink to="/so-do" end className={({ isActive }) => (`whitespace-nowrap shrink-0 ${isActive ? "text-leaf" : "text-soft hover:text-ink"}`)}>Sơ đồ</NavLink>
           </nav>
           <button onClick={() => setSearch(true)} className="ml-auto rounded-full p-2 text-soft hover:bg-black/5" aria-label="Tìm kiếm">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
@@ -49,6 +50,7 @@ export function Layout() {
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
           <span className="sig text-lg">Duy Vo</span>
+          <Link to="/so-do" className="font-semibold text-leaf underline">Kho sơ đồ &amp; Infographic</Link>
           <Link to="/giao-luu" className="font-semibold text-leaf underline">Giao lưu với Duy Vo</Link>
           <Link to="/tai-tro" className="font-semibold text-[#c2410c] underline">Tài trợ Duy Vo</Link>
         </div>

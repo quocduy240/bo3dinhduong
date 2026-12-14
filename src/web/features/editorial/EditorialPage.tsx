@@ -1,5 +1,8 @@
+import { useMemo } from "react";
 import { Link } from "react-router";
 import { useSeo } from "../../shared/hooks/useSeo";
+import { usePublicDiagrams } from "../../shared/hooks/usePublicDiagrams";
+import { BUILT_IN_DIAGRAMS, VisualDiagramSpotlight } from "../../shared/ui/BuiltInEditorialDiagrams";
 import { LEVELS } from "../library/LibraryPage";
 import { YT_CHANNEL } from "../../shared/ui/config";
 import { RELATIONSHIP_NOTE } from "@shared/brand";
@@ -7,6 +10,11 @@ import { RELATIONSHIP_NOTE } from "@shared/brand";
 /** Trang minh bạch: ai biên soạn, lấy thông tin từ đâu, xếp mức bằng chứng thế nào, nguyên tắc tuân thủ. */
 export function EditorialPage() {
   useSeo("Cách Duy Vo biên soạn", "Ai biên soạn, nguồn thông tin, cách xếp mức bằng chứng, nguyên tắc tuân thủ quy định thực phẩm bổ sung và cách cập nhật nội dung của chuyên trang bộ 3 dinh dưỡng.");
+  const { matchDiagram } = usePublicDiagrams();
+  const editorialDiagram = useMemo(() => {
+    const meta = BUILT_IN_DIAGRAMS[2]!;
+    return matchDiagram({ slugs: meta.matchSlugs, keywords: meta.matchKeywords });
+  }, [matchDiagram]);
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
       <p className="text-xs font-bold uppercase tracking-wide text-leaf">Minh bạch</p>
@@ -15,6 +23,12 @@ export function EditorialPage() {
         <img src="/media/img/duy-vo-chan-dung.jpg" alt="Duy Vo" width="320" height="320" decoding="async" className="h-20 w-20 rounded-full object-cover" />
         <p className="text-[15px]"><b className="text-deep">Duy Vo</b> dùng bộ 3 hằng ngày và chia sẻ trải nghiệm thật trên kênh <a href={YT_CHANNEL} target="_blank" rel="noopener" className="font-semibold text-leaf underline">YouTube @quocduy2401</a>. Các bài viết do Duy Vo tổng hợp và nghiên cứu chuyên sâu từ các chuyên gia và tài liệu đáng tin cậy, để bà con đọc kỹ trước khi quyết định. {RELATIONSHIP_NOTE}</p>
       </div>
+
+      <VisualDiagramSpotlight
+        builtInKey="editorial-pipeline"
+        liveDiagram={editorialDiagram}
+        eyebrow="Sơ đồ minh bạch quy trình & bằng chứng"
+      />
 
       <div className="prose-bo3 mt-8">
         <h2 id="nguon">Thông tin lấy từ đâu</h2>

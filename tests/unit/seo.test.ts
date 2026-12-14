@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { STATIC_PAGES } from "../../src/worker/modules/seo/http/prerender";
 
 describe("SEO trang tĩnh", () => {
-  it("có đủ trang chủ, bản đồ kiến thức, thư viện, video", () => {
-    expect(Object.keys(STATIC_PAGES).sort()).toEqual(["/", "/cach-bien-soan", "/giao-luu", "/kien-thuc", "/tai-tro", "/thu-vien-tai-lieu", "/video"]);
+  it("có đủ trang chủ, bản đồ kiến thức, thư viện, video, sơ đồ", () => {
+    expect(Object.keys(STATIC_PAGES).sort()).toEqual(["/", "/cach-bien-soan", "/giao-luu", "/kien-thuc", "/so-do", "/tai-tro", "/thu-vien-tai-lieu", "/video"]);
   });
   it("mô tả đủ dài để Google hiển thị, không có từ ngữ công dụng chữa bệnh", () => {
     for (const p of Object.values(STATIC_PAGES)) {

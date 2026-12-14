@@ -9,6 +9,7 @@ const KnowledgePage = lazy(() => import("../features/knowledge/KnowledgePage").t
 const LibraryPage = lazy(() => import("../features/library/LibraryPage").then((m) => ({ default: m.LibraryPage })));
 const EditorialPage = lazy(() => import("../features/editorial/EditorialPage").then((m) => ({ default: m.EditorialPage })));
 const VideosPage = lazy(() => import("../features/videos/VideosPage").then((m) => ({ default: m.VideosPage })));
+const DiagramsGalleryPage = lazy(() => import("../features/diagrams/DiagramsGalleryPage").then((m) => ({ default: m.DiagramsGalleryPage })));
 const SponsorPage = lazy(() => import("../features/duyvo/SponsorPage").then((m) => ({ default: m.SponsorPage })));
 const MeetPage = lazy(() => import("../features/duyvo/MeetPage").then((m) => ({ default: m.MeetPage })));
 const AdminPage = lazy(() => import("../features/admin/AdminPage").then((m) => ({ default: m.AdminPage })));
@@ -31,6 +32,7 @@ export const router = createBrowserRouter([
       { path: "kien-thuc", element: s(<KnowledgePage />) },
       { path: "thu-vien-tai-lieu", element: s(<LibraryPage />) },
       { path: "video", element: s(<VideosPage />) },
+      { path: "so-do", element: s(<DiagramsGalleryPage />) },
       { path: "cach-bien-soan", element: s(<EditorialPage />) },
       { path: "tai-tro", element: s(<SponsorPage />) },
       { path: "giao-luu", element: s(<MeetPage />) },

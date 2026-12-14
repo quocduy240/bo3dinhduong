@@ -4,7 +4,12 @@ import {
   expandDiagramShortcodes,
   isValidDiagramSlug,
 } from "@shared/diagramShortcode";
-import { MERMAID_PROJECT_KEY, type MermaidServiceRpc } from "@shared/mermaidRpc";
+import {
+  MERMAID_EDITOR_BASE,
+  MERMAID_PROJECT_KEY,
+  buildMermaidEditorUrl,
+  type MermaidServiceRpc,
+} from "@shared/mermaidRpc";
 import {
   DIAGRAM_CACHE_CONTROL,
   SVG_SANDBOX_CSP,
@@ -41,9 +46,11 @@ function makeEnv(mermaidSvc?: MermaidServiceRpc): Env {
     } as unknown as KVNamespace,
     MEDIA: {} as unknown as R2Bucket,
     ASSETS: {
-      fetch: async () => new Response("<!doctype html><html><head><title>Test</title></head><body><div id=\"root\"></div></body></html>", {
-        headers: { "Content-Type": "text/html; charset=utf-8" },
-      }),
+      fetch: async () =>
+        new Response(
+          '<!doctype html><html><head><title>Test</title></head><body><div id="root"></div></body></html>',
+          { headers: { "Content-Type": "text/html; charset=utf-8" } },
+        ),
     } as unknown as Fetcher,
     MERMAID_SVC: mermaidSvc,
     APP_ENV: "development",
@@ -94,18 +101,32 @@ describe("diagram shortcode & domain validation", () => {
     expect(expandDiagramShortcodes(bad)).toBe(bad);
   });
 
-  it("builds canonical shortcode", () => {
+  it("builds canonical shortcode and mermaid.duyvo.win #base64 editor URL with Vietnamese UTF-8", () => {
     expect(buildDiagramShortcode("bo3-lich", 'Lịch "sáng"')).toBe(
       `[diagram slug="bo3-lich" caption="Lịch 'sáng'"]`,
     );
+
+    const code = "flowchart TD\n  A[Buổi sáng: Organic Greens] --> B[Cỏ lúa mì non]";
+    const url = buildMermaidEditorUrl(code);
+    expect(url.startsWith(`${MERMAID_EDITOR_BASE}/#base64:`)).toBe(true);
+    const rawB64 = url.slice(`${MERMAID_EDITOR_BASE}/#base64:`.length).replace(/-/g, "+").replace(/_/g, "/");
+    const bin = atob(rawB64);
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as { code: string; panZoom: boolean };
+    expect(parsed.code).toBe(code);
+    expect(parsed.panZoom).toBe(true);
   });
 
-  it("parses :file strictly and matches ETags including weak W/ tags", () => {
+  it("parses :file strictly including .og.png and matches ETags including weak W/ tags", () => {
     expect(parseDiagramFile("bo3-lich-uong-ngay.png")).toEqual({
       slug: "bo3-lich-uong-ngay",
       format: "png",
     });
     expect(parseDiagramFile("bo3-lich.svg")).toEqual({ slug: "bo3-lich", format: "svg" });
+    expect(parseDiagramFile("bo3-lich-uong-ngay.og.png")).toEqual({
+      slug: "bo3-lich-uong-ngay",
+      format: "og",
+    });
     expect(parseDiagramFile("BadCase.png")).toBeNull();
     expect(parseDiagramFile("bo3-lich.webp")).toBeNull();
     expect(parseDiagramFile("../secret.png")).toBeNull();
@@ -117,7 +138,7 @@ describe("diagram shortcode & domain validation", () => {
   });
 });
 
-describe("HTTP routes: /diagrams/:file & /api/admin/diagrams", () => {
+describe("HTTP routes: /diagrams/:file, /api/diagrams & /api/admin/diagrams", () => {
   const app = createApp();
 
   it("returns 400 on invalid diagram filenames", async () => {
@@ -208,19 +229,33 @@ describe("HTTP routes: /diagrams/:file & /api/admin/diagrams", () => {
     expect(res.headers.get("Content-Type")).toBe("image/png");
   });
 
-  it("protects /api/admin/diagrams with requireAdmin and enriches embedUrl + editUrl", async () => {
+  it("syncs exact Mermaid-Live_Editor RPC shape (projectKey, version, numeric updatedAt, infographic detection) on /api/admin/diagrams & /api/diagrams", async () => {
     const unauth = await app.request("/api/admin/diagrams", {}, makeEnv());
     expect(unauth.status).toBe(401);
 
+    const updatedMs = Date.UTC(2026, 11, 14, 12, 0, 0);
     const listDiagrams = vi.fn(async () => [
       {
-        id: "d1",
         slug: "bo3-lich-uong-ngay",
         title: "Lịch dùng Bộ 3 trong ngày",
-        project: MERMAID_PROJECT_KEY,
-        updatedAt: "2026-12-14T00:00:00Z",
+        projectKey: MERMAID_PROJECT_KEY,
+        diagramType: "flowchart",
+        rough: false,
+        version: 3,
+        updatedAt: updatedMs,
         hasPng: true,
         hasSvg: true,
+      },
+      {
+        slug: "bo3-infographic-tao",
+        title: "Infographic Spirulina vs Chlorella",
+        projectKey: MERMAID_PROJECT_KEY,
+        diagramType: "infographic",
+        rough: false,
+        version: 2,
+        updatedAt: updatedMs + 60_000,
+        hasPng: true,
+        hasSvg: false,
       },
     ]);
     const svc: MermaidServiceRpc = {
@@ -236,25 +271,109 @@ describe("HTTP routes: /diagrams/:file & /api/admin/diagrams", () => {
     expect(ok.status).toBe(200);
     expect(ok.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
     expect(listDiagrams).toHaveBeenCalledWith(MERMAID_PROJECT_KEY);
-    expect(await ok.json()).toEqual({
-      serviceAvailable: true,
-      diagrams: [
-        {
-          id: "d1",
-          slug: "bo3-lich-uong-ngay",
-          title: "Lịch dùng Bộ 3 trong ngày",
-          project: MERMAID_PROJECT_KEY,
-          updatedAt: "2026-12-14T00:00:00Z",
-          hasPng: true,
-          hasSvg: true,
-          embedUrl: "/diagrams/bo3-lich-uong-ngay.png",
-          editUrl: "https://mermaid.duyvo.win/s/bo3-lich-uong-ngay",
-        },
-      ],
+    const adminBody = (await ok.json()) as { serviceAvailable: boolean; diagrams: Record<string, unknown>[] };
+    expect(adminBody.serviceAvailable).toBe(true);
+    // Mới nhất lên đầu
+    expect(adminBody.diagrams[0]).toEqual({
+      slug: "bo3-infographic-tao",
+      title: "Infographic Spirulina vs Chlorella",
+      projectKey: MERMAID_PROJECT_KEY,
+      diagramType: "infographic",
+      engine: "infographic",
+      rough: false,
+      version: 2,
+      updatedAt: new Date(updatedMs + 60_000).toISOString(),
+      hasPng: true,
+      hasSvg: false,
+      embedUrl: "/diagrams/bo3-infographic-tao.png",
+      svgUrl: null,
+      ogUrl: "/diagrams/bo3-infographic-tao.og.png",
+      editUrl: "https://mermaid.duyvo.win/s/bo3-infographic-tao",
     });
+    expect(adminBody.diagrams[1]).toMatchObject({
+      slug: "bo3-lich-uong-ngay",
+      engine: "mermaid",
+      svgUrl: "/diagrams/bo3-lich-uong-ngay.svg",
+      ogUrl: "/diagrams/bo3-lich-uong-ngay.og.png",
+    });
+
+    // Public catalog endpoint omits editUrl and caches nicely
+    const pub = await app.request("/api/diagrams", {}, makeEnv(svc));
+    expect(pub.status).toBe(200);
+    const pubBody = (await pub.json()) as { serviceAvailable: boolean; diagrams: Record<string, unknown>[] };
+    expect(pubBody.serviceAvailable).toBe(true);
+    expect(pubBody.diagrams).toHaveLength(2);
+    expect("editUrl" in pubBody.diagrams[0]!).toBe(false);
   });
 
-  it("returns empty diagrams gracefully on /api/admin/diagrams when MERMAID_SVC is undefined", async () => {
+  it("calls MERMAID_SVC.generateDiagram & repairDiagram via protected admin endpoints", async () => {
+    const generateDiagram = vi.fn(async () => ({
+      code: "flowchart TD\n  A[Sáng: Greens] --> B[Trưa: Cỏ lúa mì]",
+    }));
+    const repairDiagram = vi.fn(async () => ({
+      code: "flowchart LR\n  A[Sáng] --> B[Trưa]",
+    }));
+    const svc: MermaidServiceRpc = {
+      listDiagrams: vi.fn(async () => []),
+      getDiagramImage: vi.fn(async () => ({ found: false })),
+      generateDiagram,
+      repairDiagram,
+    };
+
+    const unauth = await app.request(
+      "/api/admin/diagrams/generate",
+      { method: "POST", body: JSON.stringify({ sourceText: "Lịch uống bộ 3 mỗi sáng và trưa." }) },
+      makeEnv(svc),
+    );
+    expect(unauth.status).toBe(401);
+
+    const genRes = await app.request(
+      "/api/admin/diagrams/generate",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${TEST_ADMIN_TOKEN}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          sourceText: "Hướng dẫn lịch uống Bộ 3 dinh dưỡng xanh sáng trưa chiều cho người mới.",
+          kind: "flowchart",
+          direction: "TD",
+          detail: "normal",
+        }),
+      },
+      makeEnv(svc),
+    );
+    expect(genRes.status).toBe(200);
+    expect(generateDiagram).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "flowchart", direction: "TD", language: "vi", detail: "normal" }),
+      MERMAID_PROJECT_KEY,
+    );
+    const genJson = (await genRes.json()) as { code: string; editorUrl: string };
+    expect(genJson.code).toContain("flowchart TD");
+    expect(genJson.editorUrl.startsWith(`${MERMAID_EDITOR_BASE}/#base64:`)).toBe(true);
+
+    const repRes = await app.request(
+      "/api/admin/diagrams/repair",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${TEST_ADMIN_TOKEN}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ code: "flowchart TD\n A -> B", error: "Đổi sang hướng ngang" }),
+      },
+      makeEnv(svc),
+    );
+    expect(repRes.status).toBe(200);
+    expect(repairDiagram).toHaveBeenCalledWith("flowchart TD\n A -> B", "Đổi sang hướng ngang", MERMAID_PROJECT_KEY);
+  });
+
+  it("returns empty diagrams gracefully on /api/diagrams & /api/admin/diagrams when MERMAID_SVC is undefined", async () => {
+    const pub = await app.request("/api/diagrams", {}, makeEnv(undefined));
+    expect(pub.status).toBe(200);
+    expect(await pub.json()).toEqual({ diagrams: [], serviceAvailable: false });
+
     const res = await app.request(
       "/api/admin/diagrams",
       { headers: { Authorization: `Bearer ${TEST_ADMIN_TOKEN}` } },

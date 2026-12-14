@@ -13,13 +13,17 @@ import {
   type Topic,
   type VideoStatus,
 } from "@shared/contracts";
-import type { AdminDiagramDto, AdminDiagramsResponse } from "@shared/mermaidRpc";
+import type {
+  AdminDiagramDto,
+  AdminDiagramsResponse,
+  AdminGenerateDiagramResponse,
+} from "@shared/mermaidRpc";
 import { expandDiagramShortcodes } from "@shared/diagramShortcode";
 import { normalizeVi, slugify } from "@shared/text";
 import { ProductConsultBlock } from "../../shared/ui/ProductConsultBlock";
 import { useArticleEnhancer } from "../../shared/hooks/useArticleEnhancer";
 import { DuyVoPanel } from "./DuyVoPanel";
-import { DiagramPickerPanel } from "./DiagramPickerPanel";
+import { DiagramPickerPanel, type GenerateDiagramParams } from "./DiagramPickerPanel";
 import type { PublicDuyVoSettings } from "@shared/duyvo";
 import { formatSeconds, sanitizePreviewHtml } from "@shared/sanitizePreviewHtml";
 
@@ -221,6 +225,26 @@ export function AdminPage() {
       setLoadingDiagrams(false);
     }
   }, [apiCall]);
+
+  const generateDiagramFromArticle = useCallback(
+    async (params: GenerateDiagramParams): Promise<AdminGenerateDiagramResponse> => {
+      return apiCall<AdminGenerateDiagramResponse>("/admin/diagrams/generate", {
+        method: "POST",
+        body: JSON.stringify({ ...params, language: "vi" }),
+      });
+    },
+    [apiCall],
+  );
+
+  const repairGeneratedDiagram = useCallback(
+    async (code: string, error: string): Promise<AdminGenerateDiagramResponse> => {
+      return apiCall<AdminGenerateDiagramResponse>("/admin/diagrams/repair", {
+        method: "POST",
+        body: JSON.stringify({ code, error }),
+      });
+    },
+    [apiCall],
+  );
 
   useEffect(() => {
     if (signedIn) void loadAll();
@@ -878,15 +902,32 @@ export function AdminPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-deep" htmlFor="art-cover">
-                      Ảnh bìa (tuỳ chọn)
+                      Ảnh bìa &amp; chia sẻ OG 1200×630 (tuỳ chọn)
                     </label>
                     <input
                       id="art-cover"
                       value={editing.coverUrl}
                       onChange={(e) => setEditing({ ...editing, coverUrl: e.target.value })}
-                      placeholder="/media/img/bo3-thuc-te.jpg"
+                      placeholder="/media/img/bo3-thuc-te.jpg hoặc /diagrams/slug.og.png"
                       className="mt-1 w-full rounded-2xl border border-black/15 bg-paper px-3.5 py-2.5 text-sm"
                     />
+                    {editing.coverUrl.trim() && (
+                      <div className="mt-2 flex items-center gap-2.5 rounded-xl border border-black/10 bg-paper p-2">
+                        <img
+                          src={editing.coverUrl.trim()}
+                          alt="Xem trước ảnh chia sẻ"
+                          className="h-12 w-[92px] shrink-0 rounded-md border border-black/10 bg-white object-cover"
+                        />
+                        <div className="min-w-0 text-[11px] text-soft">
+                          <p className="font-semibold text-deep">
+                            {editing.coverUrl.trim().endsWith(".og.png")
+                              ? "Ảnh OG 1200×630 từ Sơ đồ / Infographic"
+                              : "Ảnh bìa & chia sẻ Facebook/Zalo"}
+                          </p>
+                          <p className="truncate font-mono text-[10px]">{editing.coverUrl.trim()}</p>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -923,6 +964,10 @@ export function AdminPage() {
                   diagrams={diagrams}
                   serviceAvailable={diagramsAvailable}
                   loading={loadingDiagrams}
+                  articleTitle={editing.title}
+                  articleExcerpt={editing.excerpt}
+                  articleContentHtml={editing.contentHtml}
+                  currentCoverUrl={editing.coverUrl}
                   onRefresh={() => void refreshDiagrams()}
                   onInsertShortcode={(code) => {
                     setEditing((ed) =>
@@ -930,6 +975,15 @@ export function AdminPage() {
                     );
                     setMsg({ kind: "ok", text: `Đã chèn shortcode sơ đồ: ${code}` });
                   }}
+                  onUseAsCover={(ogUrl, title) => {
+                    setEditing((ed) => (ed ? { ...ed, coverUrl: ogUrl } : ed));
+                    setMsg({
+                      kind: "ok",
+                      text: `Đã đặt ảnh OG 1200×630 từ sơ đồ "${title}" (${ogUrl}) làm ảnh bìa chia sẻ.`,
+                    });
+                  }}
+                  onGenerateDiagram={generateDiagramFromArticle}
+                  onRepairDiagram={repairGeneratedDiagram}
                 />
 
                 <div>
