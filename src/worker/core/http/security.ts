@@ -9,22 +9,24 @@ export const securityHeaders: MiddlewareHandler<AppBindings> = async (c, next) =
   // Phản hồi từ ASSETS/fetch có header bất biến: tạo bản sao để ghi được header
   c.res = new Response(c.res.body, c.res);
   const h = c.res.headers;
-  h.set(
-    "Content-Security-Policy",
-    [
-      "default-src 'self'",
-      "script-src 'self'",
-      "style-src 'self' 'unsafe-inline'",
-      "font-src 'self'",
-      "img-src 'self' data: https://i.ytimg.com",
-      "frame-src https://www.youtube-nocookie.com",
-      "connect-src 'self'",
-      `frame-ancestors ${frameAncestors}`,
-      "base-uri 'self'",
-      "form-action 'self'",
-      "upgrade-insecure-requests",
-    ].join("; "),
-  );
+  if (!(c.req.path.startsWith("/diagrams/") && h.has("Content-Security-Policy"))) {
+    h.set(
+      "Content-Security-Policy",
+      [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "font-src 'self'",
+        "img-src 'self' data: https://i.ytimg.com",
+        "frame-src https://www.youtube-nocookie.com",
+        "connect-src 'self'",
+        `frame-ancestors ${frameAncestors}`,
+        "base-uri 'self'",
+        "form-action 'self'",
+        "upgrade-insecure-requests",
+      ].join("; "),
+    );
+  }
   h.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
   h.set("X-Content-Type-Options", "nosniff");
   h.set("Referrer-Policy", "strict-origin-when-cross-origin");

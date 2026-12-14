@@ -9,7 +9,7 @@
   "assets": {
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/media/*", "/sitemap.xml", "/robots.txt", "/embed.js", "/bai-viet/*", "/", "/kien-thuc", "/thu-vien-tai-lieu", "/video", "/cach-bien-soan", "/tai-tro", "/giao-luu"]
+    "run_worker_first": ["/api/*", "/media/*", "/diagrams/*", "/sitemap.xml", "/robots.txt", "/embed.js", "/bai-viet/*", "/", "/kien-thuc", "/thu-vien-tai-lieu", "/video", "/cach-bien-soan", "/tai-tro", "/giao-luu"]
   },
   "routes": [{ "pattern": "bo3dinhduong.duyvo.win", "custom_domain": true }],
   "d1_databases": [
@@ -18,6 +18,9 @@
   "kv_namespaces": [{ "binding": "CACHE", "id": "c9f66bad42704b929cb7558258336930" }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "bo3-r2" }],
   "analytics_engine_datasets": [{ "binding": "ANALYTICS", "dataset": "bo3_events" }],
+  "services": [
+    { "binding": "MERMAID_SVC", "service": "mermaidliveeditor", "entrypoint": "MermaidService" }
+  ],
   "ai": { "binding": "AI" },
   "triggers": { "crons": ["0 */6 * * *", "0 23 * * SUN", "0 2 1 * *"] },
   "vars": {

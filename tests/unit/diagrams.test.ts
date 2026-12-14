@@ -1,0 +1,276 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  buildDiagramShortcode,
+  expandDiagramShortcodes,
+  isValidDiagramSlug,
+} from "@shared/diagramShortcode";
+import { MERMAID_PROJECT_KEY, type MermaidServiceRpc } from "@shared/mermaidRpc";
+import {
+  DIAGRAM_CACHE_CONTROL,
+  SVG_SANDBOX_CSP,
+  etagMatches,
+  parseDiagramFile,
+} from "../../src/worker/modules/diagrams/domain/diagram";
+import { createApp } from "../../src/worker/app";
+import type { Env } from "../../src/worker/core/env";
+
+const TEST_ADMIN_TOKEN = "a".repeat(40);
+
+function makeEnv(mermaidSvc?: MermaidServiceRpc): Env {
+  const kvStore = new Map<string, string>();
+  return {
+    DB: {
+      prepare: () => ({
+        bind: () => ({
+          first: async () => ({ n: 1 }),
+          all: async () => ({ results: [] }),
+          run: async () => ({ success: true }),
+        }),
+        first: async () => ({ n: 1 }),
+        all: async () => ({ results: [] }),
+      }),
+    } as unknown as D1Database,
+    CACHE: {
+      get: async (k: string) => kvStore.get(k) ?? null,
+      put: async (k: string, v: string) => {
+        kvStore.set(k, v);
+      },
+      delete: async (k: string) => {
+        kvStore.delete(k);
+      },
+    } as unknown as KVNamespace,
+    MEDIA: {} as unknown as R2Bucket,
+    ASSETS: {
+      fetch: async () => new Response("<!doctype html><html><head><title>Test</title></head><body><div id=\"root\"></div></body></html>", {
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      }),
+    } as unknown as Fetcher,
+    MERMAID_SVC: mermaidSvc,
+    APP_ENV: "development",
+    SITE_URL: "https://bo3dinhduong.duyvo.win",
+    STORE_URL: "https://thucduongphuctho.net",
+    EMBED_ALLOWED_ORIGINS: "https://thucduongphuctho.net",
+    ADMIN_TOKEN: TEST_ADMIN_TOKEN,
+    ADMIN_EMAILS: "quocduy240@gmail.com",
+    YT_CHANNEL_ID: "UCtest",
+    YT_AUTO_PUBLISH: "true",
+    YT_KEYWORDS_TAO: "tảo",
+    YT_KEYWORDS_CO: "cỏ",
+    YT_KEYWORDS_GREENS: "greens",
+    YT_BLOCK_NEAR_PRODUCT: "bệnh",
+    GEMINI_MODEL: "gemini-flash-latest",
+    WORKERS_AI_MODEL: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  };
+}
+
+describe("diagram shortcode & domain validation", () => {
+  it("expands valid [diagram ...] shortcode and unwraps surrounding <p>", () => {
+    const html =
+      '<p>Đoạn mở đầu</p><p>[diagram slug="bo3-lich-uong-ngay" caption="Lịch dùng Bộ 3 dinh dưỡng xanh trong ngày"]</p><p>Đoạn kết</p>';
+    const out = expandDiagramShortcodes(html);
+    expect(out).not.toContain("<p><figure");
+    expect(out).toContain('<figure class="bo3-diagram"');
+    expect(out).toContain('data-diagram-slug="bo3-lich-uong-ngay"');
+    expect(out).toContain('src="/diagrams/bo3-lich-uong-ngay.png"');
+    expect(out).toContain('loading="lazy" decoding="async"');
+    expect(out).toContain("<figcaption>Lịch dùng Bộ 3 dinh dưỡng xanh trong ngày</figcaption>");
+  });
+
+  it("supports HTML-encoded quotes, custom alt and svg format, and escapes XSS safely", () => {
+    const html =
+      '<p>[diagram slug=&quot;so-do-1&quot; format=&quot;svg&quot; alt=&quot;Sơ đồ &lt;b&gt;A&lt;/b&gt;&quot; caption=&quot;Chú thích &lt;script&gt;alert(1)&lt;/script&gt;&quot;]</p>';
+    const out = expandDiagramShortcodes(html);
+    expect(out).toContain('src="/diagrams/so-do-1.svg"');
+    expect(out).toContain('data-diagram-format="svg"');
+    expect(out).not.toContain("<script>");
+    expect(out).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+  });
+
+  it("rejects invalid slugs and leaves malicious shortcodes unexpanded", () => {
+    expect(isValidDiagramSlug("bo3-lich-uong-ngay")).toBe(true);
+    expect(isValidDiagramSlug("../etc/passwd")).toBe(false);
+    expect(isValidDiagramSlug("UPPER")).toBe(false);
+    const bad = '<p>[diagram slug="../evil" caption="bad"]</p>';
+    expect(expandDiagramShortcodes(bad)).toBe(bad);
+  });
+
+  it("builds canonical shortcode", () => {
+    expect(buildDiagramShortcode("bo3-lich", 'Lịch "sáng"')).toBe(
+      `[diagram slug="bo3-lich" caption="Lịch 'sáng'"]`,
+    );
+  });
+
+  it("parses :file strictly and matches ETags including weak W/ tags", () => {
+    expect(parseDiagramFile("bo3-lich-uong-ngay.png")).toEqual({
+      slug: "bo3-lich-uong-ngay",
+      format: "png",
+    });
+    expect(parseDiagramFile("bo3-lich.svg")).toEqual({ slug: "bo3-lich", format: "svg" });
+    expect(parseDiagramFile("BadCase.png")).toBeNull();
+    expect(parseDiagramFile("bo3-lich.webp")).toBeNull();
+    expect(parseDiagramFile("../secret.png")).toBeNull();
+
+    expect(etagMatches('"v1"', '"v1"')).toBe(true);
+    expect(etagMatches('W/"v1"', '"v1"')).toBe(true);
+    expect(etagMatches('"v0", "v1"', '"v1"')).toBe(true);
+    expect(etagMatches('"v2"', '"v1"')).toBe(false);
+  });
+});
+
+describe("HTTP routes: /diagrams/:file & /api/admin/diagrams", () => {
+  const app = createApp();
+
+  it("returns 400 on invalid diagram filenames", async () => {
+    const res1 = await app.request("/diagrams/INVALID_SLUG.png", {}, makeEnv());
+    expect(res1.status).toBe(400);
+    const res2 = await app.request("/diagrams/bo3-lich.webp", {}, makeEnv());
+    expect(res2.status).toBe(400);
+  });
+
+  it("gracefully returns 503 when MERMAID_SVC is undefined in local single-worker dev", async () => {
+    const res = await app.request("/diagrams/bo3-lich-uong-ngay.png", {}, makeEnv(undefined));
+    expect(res.status).toBe(503);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("returns 404 when diagram is not found in MERMAID_SVC", async () => {
+    const svc: MermaidServiceRpc = {
+      listDiagrams: vi.fn(async () => []),
+      getDiagramImage: vi.fn(async () => ({ found: false })),
+    };
+    const res = await app.request("/diagrams/khong-ton-tai.png", {}, makeEnv(svc));
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Diagram image not found" });
+  });
+
+  it("proxies PNG with cache headers, ETag, nosniff, and supports 304 Not Modified", async () => {
+    const pngBytes = new Uint8Array([137, 80, 78, 71]).buffer;
+    const svc: MermaidServiceRpc = {
+      listDiagrams: vi.fn(async () => []),
+      getDiagramImage: vi.fn(async () => ({
+        found: true,
+        contentType: "image/png",
+        bytes: pngBytes,
+        etag: '"etag-png-1"',
+      })),
+    };
+    const res = await app.request("/diagrams/bo3-lich-uong-ngay.png", {}, makeEnv(svc));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("image/png");
+    expect(res.headers.get("Cache-Control")).toBe(DIAGRAM_CACHE_CONTROL);
+    expect(res.headers.get("ETag")).toBe('"etag-png-1"');
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array([137, 80, 78, 71]));
+
+    const res304 = await app.request(
+      "/diagrams/bo3-lich-uong-ngay.png",
+      { headers: { "If-None-Match": '"etag-png-1"' } },
+      makeEnv(svc),
+    );
+    expect(res304.status).toBe(304);
+    expect(res304.headers.get("ETag")).toBe('"etag-png-1"');
+  });
+
+  it("enforces strict SVG sandbox CSP without being overwritten by securityHeaders", async () => {
+    const svgEncoded = new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'></svg>");
+    const svgBytes = svgEncoded.buffer.slice(
+      svgEncoded.byteOffset,
+      svgEncoded.byteOffset + svgEncoded.byteLength,
+    ) as ArrayBuffer;
+    const svc: MermaidServiceRpc = {
+      listDiagrams: vi.fn(async () => []),
+      getDiagramImage: vi.fn(async () => ({
+        found: true,
+        contentType: "image/svg+xml",
+        bytes: svgBytes,
+        etag: '"etag-svg-1"',
+      })),
+    };
+    const res = await app.request("/diagrams/bo3-lich-uong-ngay.svg", {}, makeEnv(svc));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toContain("image/svg+xml");
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(res.headers.get("Content-Security-Policy")).toBe(SVG_SANDBOX_CSP);
+  });
+
+  it("coerces unsafe upstream Content-Type to the validated format MIME type", async () => {
+    const svc: MermaidServiceRpc = {
+      listDiagrams: vi.fn(async () => []),
+      getDiagramImage: vi.fn(async () => ({
+        found: true,
+        contentType: "text/html",
+        bytes: new Uint8Array([1, 2, 3]).buffer,
+        etag: '"etag-bad-mime"',
+      })),
+    };
+    const res = await app.request("/diagrams/bo3-safe.png", {}, makeEnv(svc));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("image/png");
+  });
+
+  it("protects /api/admin/diagrams with requireAdmin and enriches embedUrl + editUrl", async () => {
+    const unauth = await app.request("/api/admin/diagrams", {}, makeEnv());
+    expect(unauth.status).toBe(401);
+
+    const listDiagrams = vi.fn(async () => [
+      {
+        id: "d1",
+        slug: "bo3-lich-uong-ngay",
+        title: "Lịch dùng Bộ 3 trong ngày",
+        project: MERMAID_PROJECT_KEY,
+        updatedAt: "2026-12-14T00:00:00Z",
+        hasPng: true,
+        hasSvg: true,
+      },
+    ]);
+    const svc: MermaidServiceRpc = {
+      listDiagrams,
+      getDiagramImage: vi.fn(async () => ({ found: false })),
+    };
+
+    const ok = await app.request(
+      "/api/admin/diagrams",
+      { headers: { Authorization: `Bearer ${TEST_ADMIN_TOKEN}` } },
+      makeEnv(svc),
+    );
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+    expect(listDiagrams).toHaveBeenCalledWith(MERMAID_PROJECT_KEY);
+    expect(await ok.json()).toEqual({
+      serviceAvailable: true,
+      diagrams: [
+        {
+          id: "d1",
+          slug: "bo3-lich-uong-ngay",
+          title: "Lịch dùng Bộ 3 trong ngày",
+          project: MERMAID_PROJECT_KEY,
+          updatedAt: "2026-12-14T00:00:00Z",
+          hasPng: true,
+          hasSvg: true,
+          embedUrl: "/diagrams/bo3-lich-uong-ngay.png",
+          editUrl: "https://mermaid.duyvo.win/s/bo3-lich-uong-ngay",
+        },
+      ],
+    });
+  });
+
+  it("returns empty diagrams gracefully on /api/admin/diagrams when MERMAID_SVC is undefined", async () => {
+    const res = await app.request(
+      "/api/admin/diagrams",
+      { headers: { Authorization: `Bearer ${TEST_ADMIN_TOKEN}` } },
+      makeEnv(undefined),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ diagrams: [], serviceAvailable: false });
+  });
+
+  it("keeps strict img-src 'self' data: https://i.ytimg.com CSP on non-diagram routes", async () => {
+    const res = await app.request("/trang-mau", {}, makeEnv());
+    expect(res.status).toBe(200);
+    const csp = res.headers.get("Content-Security-Policy") ?? "";
+    expect(csp).toContain("img-src 'self' data: https://i.ytimg.com");
+    expect(csp).toContain("connect-src 'self'");
+    expect(res.headers.get("Cross-Origin-Opener-Policy")).toBe("same-origin");
+    expect(res.headers.get("X-Frame-Options")).toBe("DENY");
+  });
+});

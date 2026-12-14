@@ -39,6 +39,9 @@ body { @apply bg-paper text-ink font-sans antialiased; }
 .prose-bo3 ul { @apply list-disc pl-6; } .prose-bo3 ol { @apply list-decimal pl-6; }
 .prose-bo3 a { @apply text-leaf font-semibold underline underline-offset-2; }
 .prose-bo3 figure { @apply my-6; } .prose-bo3 figcaption { @apply text-sm text-soft mt-2; }
+.prose-bo3 figure.bo3-diagram { @apply my-8 rounded-2xl border border-[#16452a]/15 bg-white p-4 shadow-sm; }
+.prose-bo3 figure.bo3-diagram img { @apply mx-auto h-auto w-full max-w-4xl rounded-lg; }
+.prose-bo3 figure.bo3-diagram figcaption { @apply mt-3 text-center text-sm text-soft; }
 .prose-bo3 svg { @apply w-full h-auto; } .prose-bo3 img { @apply max-w-full h-auto; } .prose-bo3 { overflow-wrap: anywhere; }
 .prose-bo3 .sum { @apply bg-panel rounded-2xl p-5 my-6; } .prose-bo3 .sum > b, .prose-bo3 .sum > p:first-child > b:only-child { @apply block text-deep mb-1; } .prose-bo3 .sum > p:first-child:has(> b:only-child) { @apply m-0; }
 .prose-bo3 .ev { @apply border-l-4 border-leaf bg-white rounded-xl p-4 my-5 shadow-sm; }

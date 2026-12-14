@@ -5,6 +5,7 @@ import { container } from "../../../container";
 import { getArticle } from "../../articles/application/useCases";
 import { cached } from "../../../core/http/cache";
 import { FAQ } from "../../../../shared/faq";
+import { expandDiagramShortcodes } from "@shared/diagramShortcode";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -40,7 +41,7 @@ export async function prerenderArticle(c: Context<AppBindings>) {
     .on("title", { element: (el) => { el.setInnerContent(`${a.title} | ${SITE_NAME}`); } })
     .on("head", { element: (el) => { el.append(head, { html: true }); } })
     .on("div#root", { element: (el) => {
-      el.setInnerContent(`<main class="ssr-article prose-bo3"><h1>${esc(a.title)}</h1>${a.contentHtml}</main>`, { html: true });
+      el.setInnerContent(`<main class="ssr-article prose-bo3"><h1>${esc(a.title)}</h1>${expandDiagramShortcodes(a.contentHtml)}</main>`, { html: true });
     } })
     .transform(shell);
 }

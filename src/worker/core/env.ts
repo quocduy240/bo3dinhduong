@@ -1,3 +1,5 @@
+import type { MermaidServiceRpc } from "@shared/mermaidRpc";
+
 /** Toàn bộ binding và biến môi trường. Thêm tính năng mới cần cấu hình: khai báo ở đây và trong wrangler.jsonc. */
 export interface Env {
   DB: D1Database;
@@ -5,6 +7,8 @@ export interface Env {
   MEDIA: R2Bucket;
   ASSETS: Fetcher;
   ANALYTICS?: AnalyticsEngineDataset;
+  /** Service Binding RPC nội bộ sang Worker mermaidliveeditor (entrypoint MermaidService). */
+  MERMAID_SVC?: MermaidServiceRpc;
   APP_ENV: "production" | "staging" | "development";
   SITE_URL: string;
   STORE_URL: string;

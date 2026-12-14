@@ -9,6 +9,7 @@ import { FallbackWriter, GeminiWriter, WorkersAiWriter } from "./modules/updates
 import type { AiWriter } from "./modules/updates/application/ports";
 import { D1HealthRepository } from "./modules/health/infrastructure/d1HealthRepository";
 import { FetchLinkProber } from "./modules/health/infrastructure/fetchLinkProber";
+import { MermaidServiceAdapter } from "./modules/diagrams/infrastructure/mermaidServiceAdapter";
 
 /**
  * Composition root: nơi DUY NHẤT nối interface với cài đặt cụ thể.
@@ -26,6 +27,7 @@ export function container(env: Env) {
     source: new PubmedSource(env.NCBI_API_KEY),
     health: new D1HealthRepository(env.DB),
     prober: new FetchLinkProber(),
+    diagrams: new MermaidServiceAdapter(env.MERMAID_SVC),
     ai: new FallbackWriter([
       ...(env.GEMINI_API_KEY ? [new GeminiWriter(env.GEMINI_API_KEY, env.GEMINI_MODEL)] : []),
       ...(env.AI ? [new WorkersAiWriter(env.AI, env.WORKERS_AI_MODEL)] : []),

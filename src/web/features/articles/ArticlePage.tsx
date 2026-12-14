@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import type { ArticleDetail, GlossaryTerm } from "@shared/contracts";
 import { TOPICS } from "@shared/contracts";
+import { expandDiagramShortcodes } from "@shared/diagramShortcode";
 import { useApi } from "../../shared/hooks/useApi";
 import { useSeo } from "../../shared/hooks/useSeo";
 import { useArticleEnhancer } from "../../shared/hooks/useArticleEnhancer";
@@ -22,16 +23,20 @@ export function ArticlePage({ embed = false }: { embed?: boolean }) {
   const progress = useReadingProgress(slug);
   useSeo(a?.title ?? "", a?.excerpt);
   const wm = useWatermarkText();
-  useArticleEnhancer(body, a?.contentHtml, glossary, wm);
   const [images, setImages] = useState<ViewerImage[]>([]);
   const [viewer, setViewer] = useState<number | null>(null);
+  const [diagramZoom, setDiagramZoom] = useState<ViewerImage | null>(null);
   const [tocOpen, setTocOpen] = useState(false);
+
+  const renderedHtml = useMemo(() => (a ? expandDiagramShortcodes(a.contentHtml) : undefined), [a]);
+  const onZoomDiagram = useCallback((src: string, alt: string) => setDiagramZoom({ src, alt }), []);
+  useArticleEnhancer(body, renderedHtml, glossary, wm, { onZoomDiagram });
 
   // Ảnh trong bài: bấm để xem toàn màn hình (đọc rõ nhãn thật)
   useEffect(() => {
     const root = body.current;
     if (!root || !a) return;
-    const els = [...root.querySelectorAll<HTMLImageElement>("img")].filter((i) => !i.closest("figure.vid, a"));
+    const els = [...root.querySelectorAll<HTMLImageElement>("img")].filter((i) => !i.closest("figure.vid, figure.bo3-diagram, a"));
     setImages(els.map((i) => ({ src: i.getAttribute("src") ?? "", alt: i.alt })));
     const offs = els.map((el, idx) => {
       el.classList.add("zoomable"); el.tabIndex = 0; el.setAttribute("role", "button");
@@ -87,7 +92,7 @@ export function ArticlePage({ embed = false }: { embed?: boolean }) {
             <span>Cập nhật {new Date(a.updatedAt).toLocaleDateString("vi-VN")}</span><span>{a.readingMinutes} phút đọc</span>
           </div>
           {/* Nội dung do quản trị soạn (đã xác thực token), hiển thị dưới CSP nghiêm ngặt */}
-          <div ref={body} className="prose-bo3 mt-6" dangerouslySetInnerHTML={{ __html: a.contentHtml }} />
+          <div ref={body} className="prose-bo3 mt-6" dangerouslySetInnerHTML={{ __html: renderedHtml ?? "" }} />
           {a.updates.length > 0 && (
             <section className="my-8 rounded-2xl border-l-4 border-sun bg-white p-5 shadow-sm">
               <h2 className="text-lg font-extrabold text-deep">Cập nhật mới từ nghiên cứu</h2>
@@ -145,6 +150,7 @@ export function ArticlePage({ embed = false }: { embed?: boolean }) {
         </>
       )}
       {viewer !== null && images.length > 0 && <ImageViewer images={images} index={viewer} onIndex={setViewer} onClose={() => setViewer(null)} />}
+      {diagramZoom && <ImageViewer images={[diagramZoom]} index={0} onIndex={() => {}} onClose={() => setDiagramZoom(null)} />}
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { RichEditor, ensureHeadingIds, shrinkImage } from "./editor/RichEditor";
 import { useAdminSession, ACCESS_LOGOUT_URL } from "../../shared/hooks/useAdminSession";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   TOPICS,
@@ -12,9 +12,13 @@ import {
   type Topic,
   type VideoStatus,
 } from "@shared/contracts";
+import type { AdminDiagramDto, AdminDiagramsResponse } from "@shared/mermaidRpc";
+import { expandDiagramShortcodes } from "@shared/diagramShortcode";
 import { normalizeVi, slugify } from "@shared/text";
 import { ProductConsultBlock } from "../../shared/ui/ProductConsultBlock";
+import { useArticleEnhancer } from "../../shared/hooks/useArticleEnhancer";
 import { DuyVoPanel } from "./DuyVoPanel";
+import { DiagramPickerPanel } from "./DiagramPickerPanel";
 import type { PublicDuyVoSettings } from "@shared/duyvo";
 import { formatSeconds, sanitizePreviewHtml } from "@shared/sanitizePreviewHtml";
 
@@ -58,6 +62,7 @@ const SNIPPETS: { label: string; html: string }[] = [
   { label: "+ Bằng chứng", html: `\n<div class="ev"><div class="lv">Mức bằng chứng: Trung bình</div><p></p></div>\n` },
   { label: "+ Lưu ý", html: `\n<div class="warn"><b>Lưu ý an toàn</b><p></p></div>\n` },
   { label: "+ Video YT", html: `\n<figure class="vid" data-yt="ID11KYTU000" data-start="0" data-title="Tiêu đề video"><figcaption>Chú thích video</figcaption></figure>\n` },
+  { label: "+ Sơ đồ", html: `\n<p>[diagram slug="bo3-lich-uong-ngay" caption="Lịch dùng Bộ 3 dinh dưỡng xanh trong ngày"]</p>\n` },
 ];
 
 const VIDEO_STATUS_LABEL: Record<VideoStatus, string> = {
@@ -109,6 +114,20 @@ export function AdminPage() {
   const [health, setHealth] = useState<AdminHealthSummaryDto | null>(null);
   const [runningHealth, setRunningHealth] = useState(false);
 
+  // Sơ đồ Mermaid qua Service Binding MERMAID_SVC
+  const [diagrams, setDiagrams] = useState<AdminDiagramDto[]>([]);
+  const [diagramsAvailable, setDiagramsAvailable] = useState(true);
+  const [loadingDiagrams, setLoadingDiagrams] = useState(false);
+  const previewRef = useRef<HTMLDivElement>(null);
+
+  const previewHtml = useMemo(
+    () => (editing ? expandDiagramShortcodes(sanitizePreviewHtml(editing.contentHtml)) : ""),
+    [editing?.contentHtml],
+  );
+  useArticleEnhancer(previewRef, editorMode === "preview" ? previewHtml : undefined, undefined, null, {
+    editableDiagrams: true,
+  });
+
   useEffect(() => {
     const prevTitle = document.title;
     document.title = "Quản trị | Chăm sóc sức khoẻ chủ động";
@@ -156,14 +175,20 @@ export function AdminPage() {
     setLoading(true);
     setAuthError("");
     try {
-      const [arts, vids, hlth] = await Promise.all([
+      const [arts, vids, hlth, diags] = await Promise.all([
         apiCall<AdminArticleDto[]>("/admin/articles"),
         apiCall<AdminVideoDto[]>("/admin/videos"),
         apiCall<AdminHealthSummaryDto>("/admin/health").catch(() => null),
+        apiCall<AdminDiagramsResponse>("/admin/diagrams").catch(() => ({
+          diagrams: [],
+          serviceAvailable: false,
+        })),
       ]);
       setArticles(arts);
       setVideos(vids);
       setHealth(hlth);
+      setDiagrams(diags.diagrams);
+      setDiagramsAvailable(diags.serviceAvailable);
       setVideoDrafts(Object.fromEntries(vids.map((v) => [v.youtubeId, v])));
     } catch (e) {
       setMsg({ kind: "err", text: (e as Error).message });
@@ -171,6 +196,19 @@ export function AdminPage() {
       setLoading(false);
     }
   }, [apiCall, signedIn]);
+
+  const refreshDiagrams = useCallback(async () => {
+    setLoadingDiagrams(true);
+    try {
+      const res = await apiCall<AdminDiagramsResponse>("/admin/diagrams");
+      setDiagrams(res.diagrams);
+      setDiagramsAvailable(res.serviceAvailable);
+    } catch {
+      setDiagramsAvailable(false);
+    } finally {
+      setLoadingDiagrams(false);
+    }
+  }, [apiCall]);
 
   useEffect(() => {
     if (signedIn) void loadAll();
@@ -850,6 +888,19 @@ export function AdminPage() {
                   </label>
                 </div>
 
+                <DiagramPickerPanel
+                  diagrams={diagrams}
+                  serviceAvailable={diagramsAvailable}
+                  loading={loadingDiagrams}
+                  onRefresh={() => void refreshDiagrams()}
+                  onInsertShortcode={(code) => {
+                    setEditing((ed) =>
+                      ed ? { ...ed, contentHtml: `${ed.contentHtml}\n<p>${code}</p>\n` } : ed,
+                    );
+                    setMsg({ kind: "ok", text: `Đã chèn shortcode sơ đồ: ${code}` });
+                  }}
+                />
+
                 <div>
                   <p className="mb-2 text-sm font-bold text-deep">Nội dung bài viết</p>
                   <RichEditor
@@ -871,8 +922,9 @@ export function AdminPage() {
                 </h2>
                 {editing.excerpt && <p className="mt-2 text-sm text-soft">{editing.excerpt}</p>}
                 <div
+                  ref={previewRef}
                   className="prose-bo3 mt-6"
-                  dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(editing.contentHtml) }}
+                  dangerouslySetInnerHTML={{ __html: previewHtml }}
                 />
                 {!editing.healthSensitive ? (
                   <ProductConsultBlock medium={`preview-${editing.slug || "moi"}`} />
