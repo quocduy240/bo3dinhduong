@@ -11,7 +11,11 @@ import type { Env } from "../../src/worker/core/env";
 function makeMediaEnv(assetsMap: Record<string, { body: Uint8Array; type: string }>): Env {
   return {
     DB: {} as unknown as D1Database,
-    CACHE: {} as unknown as KVNamespace,
+    CACHE: {
+      get: async () => null,
+      put: async () => undefined,
+      delete: async () => undefined,
+    } as unknown as KVNamespace,
     MEDIA: {
       get: async () => null,
     } as unknown as R2Bucket,
@@ -146,5 +150,75 @@ describe("HTTP route /media/* WebP negotiation & caching", () => {
       env,
     );
     expect(res.status).toBe(404);
+  });
+
+  it("auto-seeds library WebP illustrations into R2 on first request and serves from R2 afterwards", async () => {
+    const r2Store = new Map<string, { bytes: Uint8Array; contentType: string }>();
+    const env = makeMediaEnv({
+      "/img/library/tao.webp": { body: webpBytes, type: "image/webp" },
+    });
+    env.MEDIA = {
+      get: async (key: string) => {
+        const hit = r2Store.get(key);
+        if (!hit) return null;
+        return {
+          body: hit.bytes,
+          httpEtag: '"r2-etag-1"',
+          writeHttpMetadata: (h: Headers) => h.set("Content-Type", hit.contentType),
+        };
+      },
+      head: async (key: string) => (r2Store.has(key) ? { key } : null),
+      put: async (key: string, val: ArrayBuffer, opts?: { httpMetadata?: { contentType?: string } }) => {
+        r2Store.set(key, {
+          bytes: new Uint8Array(val),
+          contentType: opts?.httpMetadata?.contentType ?? "image/webp",
+        });
+      },
+    } as unknown as R2Bucket;
+
+    const firstRes = await app.request("/media/img/library/tao.webp", {}, env);
+    expect(firstRes.status).toBe(200);
+    expect(firstRes.headers.get("Content-Type")).toBe("image/webp");
+    expect(firstRes.headers.get("Cache-Control")).toContain("immutable");
+    // Cho microtask lưu R2 hoàn tất
+    await new Promise((r) => setTimeout(r, 10));
+    expect(r2Store.has("img/library/tao.webp")).toBe(true);
+
+    // Lần 2 phục vụ thẳng từ R2 kèm ETag của R2
+    const secondRes = await app.request("/media/img/library/tao.webp", {}, env);
+    expect(secondRes.status).toBe(200);
+    expect(secondRes.headers.get("ETag")).toBe('"r2-etag-1"');
+  });
+
+  it("syncs library illustrations into R2 via POST /api/admin/media/sync-library", async () => {
+    const r2Store = new Map<string, Uint8Array>();
+    const env = makeMediaEnv({
+      "/img/library/hero.webp": { body: webpBytes, type: "image/webp" },
+      "/img/library/tao.webp": { body: webpBytes, type: "image/webp" },
+      "/img/library/co.webp": { body: webpBytes, type: "image/webp" },
+      "/img/library/greens.webp": { body: webpBytes, type: "image/webp" },
+      "/img/library/loi-song.webp": { body: webpBytes, type: "image/webp" },
+    });
+    env.MEDIA = {
+      get: async () => null,
+      head: async (key: string) => (r2Store.has(key) ? { key } : null),
+      put: async (key: string, val: ArrayBuffer) => {
+        r2Store.set(key, new Uint8Array(val));
+      },
+    } as unknown as R2Bucket;
+
+    const res = await app.request(
+      "/api/admin/media/sync-library",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${env.ADMIN_TOKEN}` },
+      },
+      env,
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { synced: string[]; skipped: string[]; total: number };
+    expect(json.total).toBe(5);
+    expect(json.synced.length).toBe(5);
+    expect(r2Store.size).toBe(5);
   });
 });

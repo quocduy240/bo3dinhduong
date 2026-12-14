@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { LIBRARY_MEDIA_KEY_SET } from "@shared/libraryMedia";
 import type { AppBindings } from "../../core/env";
 import { acceptsWebp, buildMediaCacheKey, parseMediaKey, webpSiblingKey } from "./negotiation";
 
@@ -12,8 +13,10 @@ function isImageResponse(res: Response, expectedPrefix: string): boolean {
 }
 
 /**
- * Ảnh sản phẩm thật lưu trên R2 hoặc static assets (public/img), phục vụ qua Worker kèm Edge Cache.
- * Tự động trả bản .webp nhẹ hơn khi trình duyệt gửi Accept: image/webp (giữ nguyên URL .jpg cho SEO/Zalo/D1).
+ * Ảnh lưu trên R2 hoặc static assets (public/img), phục vụ qua Worker kèm Edge Cache.
+ * - Ưu tiên đọc trực tiếp từ R2 (MEDIA).
+ * - Ảnh minh hoạ Thư viện (img/library/*.webp) tự động lưu bản sao vào R2 ở lần tải đầu tiên.
+ * - Tự động trả bản .webp nhẹ hơn khi trình duyệt gửi Accept: image/webp (giữ nguyên URL .jpg cho SEO/Zalo/D1).
  */
 export const mediaRoutes = new Hono<AppBindings>().get("/*", async (c) => {
   const key = parseMediaKey(c.req.path.replace(/^\/media\//, ""));
@@ -30,16 +33,21 @@ export const mediaRoutes = new Hono<AppBindings>().get("/*", async (c) => {
     if (hit) return hit;
   }
 
-  const cachePut = (res: Response) => {
-    if (!cache) return;
+  const runBackground = (task: Promise<unknown>) => {
     try {
-      c.executionCtx.waitUntil(cache.put(cacheKey, res.clone()));
+      c.executionCtx.waitUntil(task);
     } catch {
-      /* Môi trường kiểm thử không có executionCtx */
+      /* Môi trường kiểm thử không có executionCtx: bỏ qua lỗi nền */
+      void task.catch(() => undefined);
     }
   };
 
-  // 1) Ưu tiên ảnh tải lên R2 (giữ nguyên ảnh mới nhất nếu quản trị đã thay trên R2)
+  const cachePut = (res: Response) => {
+    if (!cache) return;
+    runBackground(cache.put(cacheKey, res.clone()));
+  };
+
+  // 1) Ưu tiên ảnh lưu trên R2 (giữ nguyên ảnh mới nhất nếu quản trị đã thay hoặc đã đồng bộ lên R2)
   const obj = typeof c.env.MEDIA?.get === "function" ? await c.env.MEDIA.get(key) : null;
   if (obj) {
     const headers = new Headers();
@@ -72,6 +80,27 @@ export const mediaRoutes = new Hono<AppBindings>().get("/*", async (c) => {
   if (!isImageResponse(origRes, "image/")) {
     return c.notFound();
   }
+
+  const contentType = origRes.headers.get("Content-Type") || "image/webp";
+  const shouldAutoSeedR2 = LIBRARY_MEDIA_KEY_SET.has(key) && typeof c.env.MEDIA?.put === "function";
+
+  if (shouldAutoSeedR2) {
+    const bytes = await origRes.arrayBuffer();
+    const putTask = c.env.MEDIA.put(key, bytes.slice(0), {
+      httpMetadata: { contentType, cacheControl: R2_CACHE_CONTROL },
+      customMetadata: { source: "library-illustration" },
+    });
+    runBackground(putTask);
+    const headers = new Headers({
+      "Content-Type": contentType,
+      "Cache-Control": R2_CACHE_CONTROL,
+      "X-Content-Type-Options": "nosniff",
+    });
+    const res = new Response(bytes, { status: 200, headers });
+    cachePut(res);
+    return res;
+  }
+
   const headers = new Headers(origRes.headers);
   headers.set("Cache-Control", ASSET_CACHE_CONTROL);
   headers.set("X-Content-Type-Options", "nosniff");
