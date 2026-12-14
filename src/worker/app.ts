@@ -81,7 +81,11 @@ export function createApp() {
       } catch { checks.d1 = "error"; }
       try { await c.env.CACHE.get("health:ping"); checks.kv = "ok"; } catch { checks.kv = "error"; }
       const ok = Object.values(checks).every((v) => v === "ok");
-      return c.json({ ok, env: c.env.APP_ENV, checks }, ok ? 200 : 503, { "Cache-Control": "no-store" });
+      return c.json(
+        { ok, env: c.env.APP_ENV, checks, mermaidBinding: Boolean(c.env.MERMAID_SVC) },
+        ok ? 200 : 503,
+        { "Cache-Control": "no-store" },
+      );
     });
 
   app.route("/api", api);

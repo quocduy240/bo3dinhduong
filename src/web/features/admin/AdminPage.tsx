@@ -1021,6 +1021,7 @@ export function AdminPage() {
                   diagrams={diagrams}
                   serviceAvailable={diagramsAvailable}
                   loading={loadingDiagrams}
+                  articleSlug={editing.slug}
                   articleTitle={editing.title}
                   articleExcerpt={editing.excerpt}
                   articleContentHtml={editing.contentHtml}

@@ -8,6 +8,7 @@ import {
   type DiagramKindOption,
 } from "@shared/mermaidRpc";
 import { buildDiagramShortcode } from "@shared/diagramShortcode";
+import { BO3_CORE_DIAGRAM_PRESETS, buildPresetEditorUrl } from "@shared/bo3DiagramPresets";
 import { normalizeVi } from "@shared/text";
 
 export interface GenerateDiagramParams {
@@ -21,6 +22,7 @@ interface DiagramPickerPanelProps {
   diagrams: AdminDiagramDto[];
   serviceAvailable: boolean;
   loading: boolean;
+  articleSlug?: string;
   articleTitle?: string;
   articleExcerpt?: string;
   articleContentHtml?: string;
@@ -59,6 +61,7 @@ export function DiagramPickerPanel({
   diagrams,
   serviceAvailable,
   loading,
+  articleSlug = "",
   articleTitle = "",
   articleExcerpt = "",
   articleContentHtml = "",
@@ -70,10 +73,16 @@ export function DiagramPickerPanel({
   onRepairDiagram,
 }: DiagramPickerPanelProps) {
   const [open, setOpen] = useState(false);
-  const [activeView, setActiveView] = useState<"library" | "ai">("library");
+  const [activeView, setActiveView] = useState<"library" | "presets" | "ai">("library");
   const [engineFilter, setEngineFilter] = useState<"all" | "infographic" | "mermaid">("all");
   const [search, setSearch] = useState("");
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+
+  const liveBySlug = useMemo(() => new Map(diagrams.map((d) => [d.slug, d])), [diagrams]);
+  const syncedPresetCount = useMemo(
+    () => BO3_CORE_DIAGRAM_PRESETS.filter((p) => liveBySlug.has(p.slug)).length,
+    [liveBySlug],
+  );
 
   // Trạng thái AI tạo sơ đồ từ nội dung bài viết
   const [sourceText, setSourceText] = useState("");
@@ -227,17 +236,26 @@ export function DiagramPickerPanel({
 
       {open && (
         <div className="mt-3 space-y-3 border-t border-black/10 pt-3">
-          {/* Thanh chuyển đổi: Thư viện sơ đồ đã lưu | AI tạo sơ đồ mới */}
+          {/* Thanh chuyển đổi: Thư viện sơ đồ đã lưu | Bộ 5 sơ đồ chuẩn | AI tạo sơ đồ mới */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex rounded-lg bg-white p-0.5 text-xs ring-1 ring-black/10">
+            <div className="inline-flex flex-wrap rounded-lg bg-white p-0.5 text-xs ring-1 ring-black/10">
               <button
                 type="button"
                 onClick={() => setActiveView("library")}
-                className={`rounded-md px-3 py-1.5 font-bold transition ${
+                className={`whitespace-nowrap rounded-md px-3 py-1.5 font-bold transition ${
                   activeView === "library" ? "bg-deep text-white" : "text-soft hover:text-deep"
                 }`}
               >
                 Kho đã lưu ({diagrams.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveView("presets")}
+                className={`whitespace-nowrap rounded-md px-3 py-1.5 font-bold transition ${
+                  activeView === "presets" ? "bg-deep text-white" : "text-soft hover:text-deep"
+                }`}
+              >
+                5 sơ đồ trụ cột ({syncedPresetCount}/{BO3_CORE_DIAGRAM_PRESETS.length})
               </button>
               {onGenerateDiagram && (
                 <button
@@ -248,7 +266,7 @@ export function DiagramPickerPanel({
                       fillFromArticle();
                     }
                   }}
-                  className={`rounded-md px-3 py-1.5 font-bold transition ${
+                  className={`whitespace-nowrap rounded-md px-3 py-1.5 font-bold transition ${
                     activeView === "ai" ? "bg-deep text-white" : "text-soft hover:text-deep"
                   }`}
                 >
@@ -261,7 +279,84 @@ export function DiagramPickerPanel({
             </p>
           </div>
 
-          {activeView === "library" ? (
+          {activeView === "presets" ? (
+            <div className="space-y-2.5">
+              <p className="text-xs text-soft">
+                Bấm <b>Mở mẫu vẽ tay ↗</b> để nạp sẵn mã Mermaid vào <span className="font-semibold text-deep">mermaid.duyvo.win</span> (bật sẵn chế độ vẽ tay <code className="rounded bg-white px-1">rough: true</code>), chọn dự án <b>bo3dinhduong</b> và lưu đúng slug gợi ý.
+              </p>
+              <div className="grid gap-2.5">
+                {BO3_CORE_DIAGRAM_PRESETS.map((preset) => {
+                  const live = liveBySlug.get(preset.slug);
+                  const isCurrentArticle = articleSlug.trim() === preset.articleSlug;
+                  return (
+                    <div
+                      key={preset.slug}
+                      className={`rounded-xl border bg-white p-3 ${
+                        isCurrentArticle ? "border-leaf/60 ring-1 ring-leaf/25" : "border-black/10"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+                            <code className="font-mono font-bold text-deep">{preset.slug}</code>
+                            <span className="text-soft">· {preset.articlePath}</span>
+                            {isCurrentArticle && (
+                              <span className="font-bold text-leaf">· Khớp bài đang soạn</span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-xs font-extrabold text-deep">{preset.title}</p>
+                          <p className="mt-0.5 text-[11px] text-soft">{preset.summary}</p>
+                        </div>
+                        <span
+                          className={`shrink-0 text-[11px] font-bold ${
+                            live ? "text-leaf" : "text-[#b45a0c]"
+                          }`}
+                        >
+                          {live ? `✓ Đã đồng bộ (v${live.version})` : "Chưa tạo"}
+                        </span>
+                      </div>
+
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => onInsertShortcode(buildDiagramShortcode(preset.slug, preset.caption))}
+                          className="rounded-lg bg-deep px-2.5 py-1 font-bold text-white transition hover:brightness-110"
+                        >
+                          + Chèn shortcode
+                        </button>
+                        {live ? (
+                          <a
+                            href={live.editUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rounded-lg border border-leaf/40 bg-panel px-2.5 py-1 font-bold text-leaf"
+                          >
+                            Sửa trên mermaid.duyvo.win ↗
+                          </a>
+                        ) : (
+                          <a
+                            href={buildPresetEditorUrl(preset)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rounded-lg border border-leaf/40 bg-panel px-2.5 py-1 font-bold text-leaf"
+                          >
+                            Mở mẫu vẽ tay ↗
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void copyCode(preset.slug, preset.caption)}
+                          className="rounded-lg border border-black/15 bg-paper px-2 py-1 font-semibold text-deep"
+                        >
+                          {copiedSlug === preset.slug ? "Đã chép" : "Chép mã"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : activeView === "library" ? (
             !serviceAvailable ? (
               <p className="text-xs text-soft">
                 Dịch vụ sơ đồ (MERMAID_SVC) chưa khả dụng ở môi trường hiện tại. Bạn vẫn có thể chèn tay bằng cú pháp{" "}

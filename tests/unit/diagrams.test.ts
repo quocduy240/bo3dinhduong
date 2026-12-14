@@ -383,7 +383,7 @@ describe("HTTP routes: /diagrams/:file, /api/diagrams & /api/admin/diagrams", ()
     expect(await res.json()).toEqual({ diagrams: [], serviceAvailable: false });
   });
 
-  it("keeps strict img-src 'self' data: https://i.ytimg.com CSP on non-diagram routes", async () => {
+  it("keeps strict img-src 'self' data: https://i.ytimg.com CSP on non-diagram routes and /api/health stays 200 OK", async () => {
     const res = await app.request("/trang-mau", {}, makeEnv());
     expect(res.status).toBe(200);
     const csp = res.headers.get("Content-Security-Policy") ?? "";
@@ -391,5 +391,32 @@ describe("HTTP routes: /diagrams/:file, /api/diagrams & /api/admin/diagrams", ()
     expect(csp).toContain("connect-src 'self'");
     expect(res.headers.get("Cross-Origin-Opener-Policy")).toBe("same-origin");
     expect(res.headers.get("X-Frame-Options")).toBe("DENY");
+
+    const health = await app.request("/api/health", {}, makeEnv());
+    expect(health.status).toBe(200);
+    const healthJson = (await health.json()) as { ok: boolean; mermaidBinding: boolean };
+    expect(healthJson.ok).toBe(true);
+    expect(healthJson.mermaidBinding).toBe(false);
+  });
+
+  it("provides all 5 canonical Bo3 core diagram presets with rough: true starter URLs", async () => {
+    const { BO3_CORE_DIAGRAM_PRESETS, buildPresetEditorUrl } = await import("@shared/bo3DiagramPresets");
+    expect(BO3_CORE_DIAGRAM_PRESETS.map((p) => p.slug)).toEqual([
+      "bo3-ban-do-bo-tro",
+      "bo3-lich-uong-ngay",
+      "bo3-spirulina-vs-chlorella",
+      "bo3-quy-trinh-co-lua-mi",
+      "bo3-39-thuc-vat-loi-khuan",
+    ]);
+    for (const preset of BO3_CORE_DIAGRAM_PRESETS) {
+      expect(isValidDiagramSlug(preset.slug)).toBe(true);
+      const url = buildPresetEditorUrl(preset);
+      expect(url.startsWith(`${MERMAID_EDITOR_BASE}/#base64:`)).toBe(true);
+      const rawB64 = url.slice(`${MERMAID_EDITOR_BASE}/#base64:`.length).replace(/-/g, "+").replace(/_/g, "/");
+      const bytes = Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0));
+      const parsed = JSON.parse(new TextDecoder().decode(bytes)) as { code: string; rough: boolean };
+      expect(parsed.rough).toBe(true);
+      expect(parsed.code).toContain(preset.starterMermaid.split("\n")[0]!);
+    }
   });
 });
