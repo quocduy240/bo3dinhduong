@@ -1,4 +1,5 @@
 import { useAdminSession } from "../../shared/hooks/useAdminSession";
+import { GoogleSignInButton } from "./GoogleSignInButton";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { LEVELS } from "../library/LibraryPage";
@@ -12,11 +13,15 @@ interface Item {
 
 /** Hàng chờ duyệt trên điện thoại: đọc bản nháp AI, sửa nếu cần, bấm Duyệt hoặc Bỏ. */
 export function ReviewQueuePage() {
-  const { checking, setToken, authHeaders, signedIn } = useAdminSession();
+  const { googleOAuthConfigured, oauthError, checking, setToken, authHeaders, signedIn, refreshSession } = useAdminSession();
   const [items, setItems] = useState<Item[] | null>(null);
   const [msg, setMsg] = useState("");
   const call = useCallback(async <T,>(path: string, init?: RequestInit): Promise<T> => {
-    const r = await fetch(`/api/admin/updates${path}`, { ...init, headers: { ...authHeaders, "Content-Type": "application/json" } });
+    const r = await fetch(`/api/admin/updates${path}`, {
+      credentials: "include",
+      ...init,
+      headers: { ...authHeaders, "Content-Type": "application/json" },
+    });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((j as { error?: { message?: string } }).error?.message ?? `Lỗi ${r.status}`);
     return j as T;
@@ -30,8 +35,15 @@ export function ReviewQueuePage() {
     return (
       <form className="mx-auto max-w-sm p-6" onSubmit={(e) => { e.preventDefault(); const t = new FormData(e.currentTarget).get("t") as string; setMsg(""); setToken(t); }}>
         <h1 className="text-2xl font-extrabold text-deep">Duyệt nội dung</h1>
-        <a href="/admin/hang-cho" className="mt-4 block rounded-full border border-black/15 py-3 text-center font-bold">Đăng nhập bằng Gmail</a>
-        <input name="t" type="password" autoComplete="current-password" placeholder="Mã quản trị" className="mt-4 w-full rounded-2xl border px-4 py-3" />
+        <GoogleSignInButton
+          configured={googleOAuthConfigured}
+          initialError={oauthError}
+          onSuccess={async () => {
+            setMsg("");
+            return refreshSession();
+          }}
+        />
+        <input name="t" type="password" autoComplete="current-password" placeholder="Mã quản trị dự phòng" className="mt-4 w-full rounded-2xl border px-4 py-3" />
         <button className="mt-3 w-full rounded-full bg-deep py-3 font-bold text-white">Vào</button>
         {msg && <p className="mt-3 text-sm text-red-700">{msg}</p>}
       </form>

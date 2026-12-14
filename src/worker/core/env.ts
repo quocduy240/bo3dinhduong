@@ -16,9 +16,14 @@ export interface Env {
   ADMIN_TOKEN: string;
   /** Danh sách Gmail được vào /admin, cách nhau dấu phẩy. */
   ADMIN_EMAILS: string;
-  /** Cloudflare Access: tên miền đội, vd "ten-doi.cloudflareaccess.com" (đặt là Secret trên dashboard). */
+  /** Google OAuth 2.0 (Sign in with Google trực tiếp): đặt là Secret trên Cloudflare Dashboard / AI Studio. */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  /** Tuỳ chọn: URL gốc môi trường preview (tự cấp trong AI Studio); production dùng SITE_URL. */
+  APP_URL?: string;
+  /** Cloudflare Access (tuỳ chọn dự phòng): tên miền đội, vd "ten-doi.cloudflareaccess.com". */
   ACCESS_TEAM_DOMAIN?: string;
-  /** Cloudflare Access: Application Audience (AUD) tag của ứng dụng bảo vệ /admin (đặt là Secret). */
+  /** Cloudflare Access (tuỳ chọn dự phòng): Application Audience (AUD) tag. */
   ACCESS_AUD?: string;
   YT_CHANNEL_ID: string;
   YT_AUTO_PUBLISH: string;

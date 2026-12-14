@@ -15,7 +15,9 @@ import { embedRoutes } from "./modules/embed/http/routes";
 import { prerenderArticle, prerenderStatic, STATIC_PAGES } from "./modules/seo/http/prerender";
 import { updateRoutes } from "./modules/updates/http/routes";
 import { healthRoutes } from "./modules/health/http/routes";
-import { accessEmail } from "./core/http/auth";
+import { adminIdentity } from "./core/http/auth";
+import { isGoogleOAuthConfigured } from "./core/http/googleOAuth";
+import { authApiRoutes, authCallbackRoutes } from "./modules/auth/routes";
 import { adminMediaRoutes } from "./modules/media/adminRoutes";
 import { adminSettingsRoutes, settingsRoutes } from "./modules/settings/http/routes";
 import { adminContactRoutes, contactRoutes } from "./modules/contact/http/routes";
@@ -36,6 +38,7 @@ export function createApp() {
   app.use("*", securityHeaders);
 
   const api = new Hono<AppBindings>()
+    .route("/auth", authApiRoutes)
     .route("/articles", articleRoutes)
     .route("/videos", videoRoutes)
     .route("/references", referenceRoutes)
@@ -52,12 +55,20 @@ export function createApp() {
     .route("/admin/settings", adminSettingsRoutes)
     .route("/admin/contact-requests", adminContactRoutes)
     .route("/admin/diagrams", adminDiagramRoutes)
-    // Kiểm tra phiên đăng nhập Gmail (Cloudflare Access) để giao diện /admin vào thẳng, không cần mã
+    // Kiểm tra phiên đăng nhập Gmail (Google OAuth 2.0 hoặc Cloudflare Access) để giao diện /admin vào thẳng
     .get("/admin/me", async (c) => {
-      const email = await accessEmail(c);
-      return email
-        ? c.json({ email, via: "gmail" }, 200, { "Cache-Control": "no-store" })
-        : c.json({ error: { code: "UNAUTHORIZED", message: "Chưa đăng nhập Gmail quản trị" } }, 401, { "Cache-Control": "no-store" });
+      const id = await adminIdentity(c);
+      const googleOAuthConfigured = isGoogleOAuthConfigured(c.env);
+      return id
+        ? c.json({ email: id.email, name: id.name, via: id.via, googleOAuthConfigured }, 200, { "Cache-Control": "no-store" })
+        : c.json(
+            {
+              error: { code: "UNAUTHORIZED", message: "Chưa đăng nhập Gmail quản trị" },
+              googleOAuthConfigured,
+            },
+            401,
+            { "Cache-Control": "no-store" },
+          );
     })
     .get("/health", async (c) => {
       // Kiểm tra thật D1 (có bảng + dữ liệu) và KV; lỗi thì trả 503 để giám sát phát hiện ngay
@@ -72,6 +83,7 @@ export function createApp() {
     });
 
   app.route("/api", api);
+  app.route("/", authCallbackRoutes);
   app.route("/media", mediaRoutes);
   app.route("/diagrams", diagramRoutes);
   app.route("/", seoRoutes);

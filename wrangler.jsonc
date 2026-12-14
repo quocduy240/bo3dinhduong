@@ -9,7 +9,7 @@
   "assets": {
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/media/*", "/diagrams/*", "/sitemap.xml", "/robots.txt", "/embed.js", "/bai-viet/*", "/", "/kien-thuc", "/thu-vien-tai-lieu", "/video", "/cach-bien-soan", "/tai-tro", "/giao-luu"]
+    "run_worker_first": ["/api/*", "/auth/callback", "/auth/callback/", "/media/*", "/diagrams/*", "/sitemap.xml", "/robots.txt", "/embed.js", "/bai-viet/*", "/", "/kien-thuc", "/thu-vien-tai-lieu", "/video", "/cach-bien-soan", "/tai-tro", "/giao-luu"]
   },
   "routes": [{ "pattern": "bo3dinhduong.duyvo.win", "custom_domain": true }],
   "d1_databases": [
@@ -38,5 +38,5 @@
     "GEMINI_MODEL": "gemini-flash-latest",
     "WORKERS_AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
   }
-  // Secret (không ghi ở đây): ACCESS_TEAM_DOMAIN + ACCESS_AUD (đăng nhập Gmail qua Cloudflare Access), ADMIN_TOKEN (dự phòng) ; GEMINI_API_KEY (Google AI Studio, miễn phí) ; tuỳ chọn: NCBI_API_KEY, YT_API_KEY
+  // Secret (không ghi ở đây): GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET (đăng nhập Gmail trực tiếp qua Google OAuth 2.0), ACCESS_TEAM_DOMAIN + ACCESS_AUD (dự phòng Cloudflare Access), ADMIN_TOKEN (dự phòng) ; GEMINI_API_KEY (Google AI Studio, miễn phí) ; tuỳ chọn: NCBI_API_KEY, YT_API_KEY
 }

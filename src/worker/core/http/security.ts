@@ -9,7 +9,10 @@ export const securityHeaders: MiddlewareHandler<AppBindings> = async (c, next) =
   // Phản hồi từ ASSETS/fetch có header bất biến: tạo bản sao để ghi được header
   c.res = new Response(c.res.body, c.res);
   const h = c.res.headers;
-  if (!(c.req.path.startsWith("/diagrams/") && h.has("Content-Security-Policy"))) {
+  const p = c.req.path;
+  const isAuthCallback = p === "/auth/callback" || p === "/auth/callback/";
+  const isAdminUi = p === "/admin" || p.startsWith("/admin/");
+  if (!((p.startsWith("/diagrams/") || isAuthCallback) && h.has("Content-Security-Policy"))) {
     h.set(
       "Content-Security-Policy",
       [
@@ -31,10 +34,9 @@ export const securityHeaders: MiddlewareHandler<AppBindings> = async (c, next) =
   h.set("X-Content-Type-Options", "nosniff");
   h.set("Referrer-Policy", "strict-origin-when-cross-origin");
   h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
-  h.set("Cross-Origin-Opener-Policy", "same-origin");
+  h.set("Cross-Origin-Opener-Policy", isAdminUi || isAuthCallback ? "same-origin-allow-popups" : "same-origin");
   if (!isEmbed) h.set("X-Frame-Options", "DENY");
-  const p = c.req.path;
-  if (p === "/admin" || p.startsWith("/admin/") || p.startsWith("/api/admin")) {
+  if (isAdminUi || isAuthCallback || p.startsWith("/api/admin") || p.startsWith("/api/auth")) {
     h.set("X-Robots-Tag", "noindex, nofollow");
   }
 };

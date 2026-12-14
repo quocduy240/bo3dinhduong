@@ -1,3 +1,5 @@
 # Sao chép thành .dev.vars để chạy local (không commit file .dev.vars)
 ADMIN_TOKEN=doi-thanh-chuoi-ngau-nhien-dai-it-nhat-32-ky-tu
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
 # YT_API_KEY=

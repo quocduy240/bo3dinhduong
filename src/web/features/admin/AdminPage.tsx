@@ -1,5 +1,6 @@
 import { RichEditor, ensureHeadingIds, shrinkImage } from "./editor/RichEditor";
-import { useAdminSession, ACCESS_LOGOUT_URL } from "../../shared/hooks/useAdminSession";
+import { useAdminSession } from "../../shared/hooks/useAdminSession";
+import { GoogleSignInButton } from "./GoogleSignInButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
@@ -89,7 +90,17 @@ function toForm(a: AdminArticleDto): ArticleForm {
 
 /** Trang quản trị tối ưu cho điện thoại: soạn/sửa bài viết (kèm xem trước) và quản lý video kênh Duy Vo. */
 export function AdminPage() {
-  const { email, checking, token, setToken, authHeaders, signedIn } = useAdminSession();
+  const {
+    email,
+    googleOAuthConfigured,
+    oauthError,
+    checking,
+    setToken,
+    authHeaders,
+    signedIn,
+    refreshSession,
+    signOut,
+  } = useAdminSession();
   const [tab, setTab] = useState<Tab>("articles");
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [authError, setAuthError] = useState("");
@@ -150,6 +161,7 @@ export function AdminPage() {
   const apiCall = useCallback(
     async <T,>(path: string, init?: RequestInit): Promise<T> => {
       const res = await fetch(`/api${path}`, {
+        credentials: "include",
         ...init,
         headers: {
           ...authHeaders,
@@ -214,9 +226,8 @@ export function AdminPage() {
     if (signedIn) void loadAll();
   }, [signedIn, loadAll]);
 
-  const logout = () => {
-    if (email) { window.location.href = ACCESS_LOGOUT_URL; return; }
-    setToken("");
+  const logout = async () => {
+    await signOut();
     setArticles(null);
     setVideos(null);
     setHealth(null);
@@ -281,7 +292,12 @@ export function AdminPage() {
     const fd = new FormData();
     fd.append("file", blob, file.name);
     if (wm) fd.append("wm", "1");
-    const res = await fetch("/api/admin/media", { method: "POST", headers: authHeaders, body: fd });
+    const res = await fetch("/api/admin/media", {
+      method: "POST",
+      credentials: "include",
+      headers: authHeaders,
+      body: fd,
+    });
     const j = (await res.json().catch(() => ({}))) as { url?: string; error?: { message?: string } };
     if (!res.ok || !j.url) throw new Error(j.error?.message ?? `Tải ảnh lỗi ${res.status}`);
     return j.url;
@@ -417,15 +433,15 @@ export function AdminPage() {
         >
           <p className="text-xs font-bold uppercase tracking-wide text-leaf">Quản trị nội dung</p>
           <h1 className="mt-1 text-2xl font-extrabold text-deep">Đăng nhập /admin</h1>
-          <a
-            href="/admin"
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-black/15 bg-white py-3 font-bold text-ink"
-          >
-            <span aria-hidden className="text-lg font-extrabold text-[#ea4335]">G</span> Đăng nhập bằng Gmail
-          </a>
-          <p className="mt-2 text-xs text-soft">
-            Chỉ Gmail quản trị được phép vào. Nếu bấm mà vẫn quay lại đây, Cloudflare Access chưa được bật.
-          </p>
+          <GoogleSignInButton
+            configured={googleOAuthConfigured}
+            initialError={oauthError}
+            onSuccess={async () => {
+              setAuthError("");
+              setMsg(null);
+              return refreshSession();
+            }}
+          />
           <p className="mt-4 border-t border-black/10 pt-4 text-sm text-soft">
             Hoặc dùng mã quản trị dự phòng (chỉ lưu trong phiên trình duyệt, tự xoá khi đóng tab).
           </p>
@@ -479,7 +495,7 @@ export function AdminPage() {
             </Link>
             <button
               type="button"
-              onClick={logout}
+              onClick={() => void logout()}
               className="rounded-full border border-black/15 px-3 py-1.5 font-semibold text-soft"
             >
               Thoát
