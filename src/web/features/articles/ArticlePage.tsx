@@ -87,7 +87,7 @@ export function ArticlePage({ embed = false }: { embed?: boolean }) {
           <p className="text-xs font-bold uppercase tracking-wide text-leaf">{TOPICS[a.topic]}{a.isPillar ? " · Bài trụ cột" : ""}</p>
           <h1 className="mt-2 text-3xl font-extrabold leading-tight text-deep sm:text-4xl">{a.title}</h1>
           <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-soft">
-            <img src="/media/img/duy-vo-chan-dung.jpg" alt="Duy Vo" width="36" height="36" className="h-9 w-9 rounded-full object-cover" />
+            <img src="/media/img/duy-vo-chan-dung.jpg" alt="Duy Vo" width="36" height="36" decoding="async" className="h-9 w-9 rounded-full object-cover" />
             <span>Biên soạn và cá nhân hoá bởi <b className="text-ink">Duy Vo</b></span>
             <span>Cập nhật {new Date(a.updatedAt).toLocaleDateString("vi-VN")}</span><span>{a.readingMinutes} phút đọc</span>
           </div>

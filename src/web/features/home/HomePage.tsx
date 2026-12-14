@@ -12,9 +12,9 @@ import { PriceNote } from "../../shared/ui/PriceNote";
 import { Wm } from "../../shared/ui/Wm";
 
 const products = [
-  { slug: "spirulina-chlorella", img: "/media/img/tao-spirulina-chlorella-that.jpg", name: "Tảo Spirulina Chlorella", role: "Đạm thực vật, diệp lục", note: "720 viên · 50/50 · phá vách" },
-  { slug: "co-lua-mi-non", img: "/media/img/co-lua-mi-that.jpg", name: "Cỏ lúa mì non", role: "Chất xơ lá xanh, kali", note: "454 g · nguyên lá · không gluten" },
-  { slug: "organic-greens", img: "/media/img/organic-greens-that.jpg", name: "Organic Greens", role: "18 vi chất, lợi khuẩn", note: "244 g hoặc 305 g · 39 siêu thực phẩm" },
+  { slug: "spirulina-chlorella", img: "/media/img/tao-spirulina-chlorella-that.jpg", w: 415, h: 685, name: "Tảo Spirulina Chlorella", role: "Đạm thực vật, diệp lục", note: "720 viên · 50/50 · phá vách" },
+  { slug: "co-lua-mi-non", img: "/media/img/co-lua-mi-that.jpg", w: 355, h: 700, name: "Cỏ lúa mì non", role: "Chất xơ lá xanh, kali", note: "454 g · nguyên lá · không gluten" },
+  { slug: "organic-greens", img: "/media/img/organic-greens-that.jpg", w: 325, h: 505, name: "Organic Greens", role: "18 vi chất, lợi khuẩn", note: "244 g hoặc 305 g · 39 siêu thực phẩm" },
 ];
 
 /** Luồng người dùng: hiểu nhanh (3 giây) → tin (bằng chứng, ảnh thật) → đi sâu (bài trụ cột) → quyết định (tư vấn). */
@@ -35,7 +35,7 @@ export function HomePage() {
               <span className="hidden md:block"><ConsultButton medium="home-hero" /></span>
             </div>
           </div>
-          <Wm block className="mx-auto w-fit"><img src="/media/img/bo3-thuc-te.jpg" alt="Ảnh thật bộ 3 sản phẩm Duy Vo đang dùng" width="900" height="1200" fetchPriority="high"
+          <Wm block className="mx-auto w-fit"><img src="/media/img/bo3-thuc-te.jpg" alt="Ảnh thật bộ 3 sản phẩm Duy Vo đang dùng" width="720" height="960" fetchPriority="high" decoding="async"
             className="mx-auto max-h-[460px] w-auto rounded-3xl object-cover shadow-xl" /></Wm>
         </div>
         <div className="mx-auto max-w-6xl px-4 pb-10"><TrustStrip /></div>
@@ -47,7 +47,7 @@ export function HomePage() {
         <div className="-mx-4 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0">
           {products.map((p) => (
             <Link key={p.slug} to={`/bai-viet/${p.slug}`} className="group w-[72%] shrink-0 snap-start overflow-hidden rounded-3xl border border-black/10 bg-white transition hover:-translate-y-1 hover:shadow-lg sm:w-auto">
-              <Wm block><img src={p.img} alt={`Ảnh thật ${p.name}`} loading="lazy" className="aspect-square w-full object-cover sm:aspect-[4/5]" /></Wm>
+              <Wm block><img src={p.img} alt={`Ảnh thật ${p.name}`} width={p.w} height={p.h} loading="lazy" decoding="async" className="aspect-square w-full object-cover sm:aspect-[4/5]" /></Wm>
               <div className="p-4"><b className="block text-lg text-deep">{p.name}</b><span className="text-sm text-leaf">{p.role}</span><span className="block text-xs text-soft">{p.note}</span>
                 <span className="mt-2 inline-block text-sm font-bold text-deep group-hover:text-leaf">Đọc cẩm nang →</span></div>
             </Link>
@@ -69,8 +69,8 @@ export function HomePage() {
         <p className="mt-1 text-soft">Hãng đổi bao bì thường xuyên để chống hàng giả. Khi nhận hàng, đối chiếu 5 điểm sau với ảnh thật Duy Vo chụp.</p>
         <div className="mt-5 grid gap-5 md:grid-cols-[1fr_1.2fr] md:items-start">
           <Link to="/bai-viet/spirulina-chlorella#hai-mau-bao-bi" className="grid grid-cols-2 gap-2">
-            <figure><Wm block><img src="/media/img/tao-mi-mau-cu-truoc.jpg" alt="Tảo Micro Ingredients mẫu cũ" width="560" height="939" loading="lazy" className="aspect-[3/4] w-full rounded-2xl object-cover" /></Wm><figcaption className="mt-1 text-center text-xs text-soft">Tảo: mẫu cũ</figcaption></figure>
-            <figure><Wm block><img src="/media/img/tao-mi-mau-moi-truoc.jpg" alt="Tảo Micro Ingredients mẫu mới" width="560" height="876" loading="lazy" className="aspect-[3/4] w-full rounded-2xl object-cover" /></Wm><figcaption className="mt-1 text-center text-xs text-soft">Tảo: mẫu mới</figcaption></figure>
+            <figure><Wm block><img src="/media/img/tao-mi-mau-cu-truoc.jpg" alt="Tảo Micro Ingredients mẫu cũ" width="560" height="939" loading="lazy" decoding="async" className="aspect-[3/4] w-full rounded-2xl object-cover" /></Wm><figcaption className="mt-1 text-center text-xs text-soft">Tảo: mẫu cũ</figcaption></figure>
+            <figure><Wm block><img src="/media/img/tao-mi-mau-moi-truoc.jpg" alt="Tảo Micro Ingredients mẫu mới" width="560" height="876" loading="lazy" decoding="async" className="aspect-[3/4] w-full rounded-2xl object-cover" /></Wm><figcaption className="mt-1 text-center text-xs text-soft">Tảo: mẫu mới</figcaption></figure>
           </Link>
           <ol className="space-y-3">
             {[
@@ -92,7 +92,7 @@ export function HomePage() {
 
       <section className="mx-auto max-w-6xl px-4 py-10">
         <div className="overflow-hidden rounded-3xl border border-black/10 bg-white md:grid md:grid-cols-2">
-          <img src="/media/img/duy-vo.jpg" alt="Duy Vo trên một cung đường đi bộ trong rừng" width="720" height="481" loading="lazy" className="h-full w-full object-cover" />
+          <img src="/media/img/duy-vo.jpg" alt="Duy Vo trên một cung đường đi bộ trong rừng" width="720" height="481" loading="lazy" decoding="async" className="h-full w-full object-cover" />
           <div className="p-6">
             <h2 className="text-2xl font-extrabold text-deep">Vì sao Duy Vo chia sẻ</h2>
             <p className="mt-3">{RELATIONSHIP_NOTE} Duy Vo dùng bộ 3 thường xuyên trong lối sống năng động hằng ngày, từ công việc đến những chuyến đi bộ đường rừng. Vì tự dùng nên Duy Vo nghiên cứu kỹ thành phần, tiêu chuẩn chất lượng và cách nhận diện hàng thật, rồi tổng hợp từ các chuyên gia và tài liệu đáng tin cậy để chia sẻ với quý bà con cô bác.</p>

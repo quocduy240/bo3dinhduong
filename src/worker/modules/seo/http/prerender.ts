@@ -119,7 +119,7 @@ export async function prerenderStatic(c: Context<AppBindings>) {
     ? { "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url, inLanguage: "vi", description: page.description,
         publisher: site, author: { "@type": "Person", name: "Duy Vo", url: "https://www.youtube.com/@quocduy2401" } }
     : { "@context": "https://schema.org", "@type": page.type, name: page.h1, url, inLanguage: "vi", description: page.description, isPartOf: site };
-  const head = `<meta name="description" content="${esc(page.description)}"><link rel="canonical" href="${url}">
+  const head = `<meta name="description" content="${esc(page.description)}"><link rel="canonical" href="${url}">${path === "/" ? `<link rel="preload" as="image" href="/media/img/bo3-thuc-te.jpg" fetchpriority="high">` : ""}
 <meta property="og:type" content="website"><meta property="og:site_name" content="${SITE_NAME}"><meta property="og:locale" content="vi_VN">
 <meta property="og:title" content="${esc(page.title)}"><meta property="og:description" content="${esc(page.description)}">
 <meta property="og:image" content="${image}"><meta property="og:url" content="${url}"><meta name="twitter:card" content="summary_large_image">

@@ -56,7 +56,7 @@ export function ImageViewer({ images, index, onClose, onIndex }: { images: Viewe
           if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(t.clientY - s.y)) go(dx < 0 ? 1 : -1);
         }}>
         <div className={zoom ? "w-[220%] md:w-[160%]" : "flex h-full items-center justify-center p-2"}>
-          <img src={src} alt={img.alt} onClick={toggleZoom}
+          <img src={src} alt={img.alt} decoding="async" onClick={toggleZoom}
             className={zoom ? "block w-full cursor-zoom-out" : "max-h-full max-w-full cursor-zoom-in object-contain"} />
         </div>
       </div>

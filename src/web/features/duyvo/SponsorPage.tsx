@@ -60,7 +60,7 @@ export function SponsorPage() {
             <p className="mt-4 text-lg text-soft">{sp.message}</p>
             <a href="#cach-tai-tro" className="mt-6 inline-block rounded-full bg-deep px-6 py-3 font-bold text-white">Xem cách tài trợ ↓</a>
           </div>
-          <img src="/media/img/duy-vo-chan-dung.jpg" alt="Duy Vo" width="320" height="320" className="mx-auto h-48 w-48 rounded-full object-cover shadow-xl ring-8 ring-white md:h-60 md:w-60" />
+          <img src="/media/img/duy-vo-chan-dung.jpg" alt="Duy Vo" width="320" height="320" fetchPriority="high" decoding="async" className="mx-auto h-48 w-48 rounded-full object-cover shadow-xl ring-8 ring-white md:h-60 md:w-60" />
         </div>
       </section>
 

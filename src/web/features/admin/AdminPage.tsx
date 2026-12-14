@@ -277,7 +277,7 @@ export function AdminPage() {
     // Dấu ấn in vào ảnh theo cài đặt "Duy Vo" (tab Duy Vo); lỗi tải cài đặt thì tải ảnh như thường
     const s = await fetch("/api/settings").then((r) => (r.ok ? (r.json() as Promise<PublicDuyVoSettings>) : null)).catch(() => null);
     const wm = s?.watermark.enabled && s.watermark.burnInUploads ? s.watermark.text : null;
-    const blob = await shrinkImage(file, 1600, wm);
+    const blob = await shrinkImage(file, 1400, wm);
     const fd = new FormData();
     fd.append("file", blob, file.name);
     if (wm) fd.append("wm", "1");

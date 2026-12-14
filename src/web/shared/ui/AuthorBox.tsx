@@ -6,7 +6,7 @@ import { RELATIONSHIP_NOTE } from "@shared/brand";
 export function AuthorBox({ updatedAt }: { updatedAt: string }) {
   return (
     <section className="mt-10 flex gap-4 rounded-3xl border border-black/10 bg-white p-5">
-      <img src="/media/img/duy-vo-chan-dung.jpg" alt="Duy Vo" width="320" height="320" loading="lazy" className="h-16 w-16 shrink-0 rounded-full object-cover sm:h-20 sm:w-20" />
+      <img src="/media/img/duy-vo-chan-dung.jpg" alt="Duy Vo" width="320" height="320" loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-full object-cover sm:h-20 sm:w-20" />
       <div className="min-w-0 text-[15px]">
         <p className="text-xs font-bold uppercase tracking-wide text-leaf">Biên soạn</p>
         <b className="text-lg text-deep">Duy Vo</b>

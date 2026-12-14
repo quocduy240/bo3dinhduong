@@ -14,7 +14,7 @@ export function LiteYouTube({ id, title, start = 0 }: { id: string; title: strin
       ) : (
         <button className="group absolute inset-0 text-left" aria-label={`Phát video: ${title}`}
           onClick={() => { setOn(true); track("video_play", id); }}>
-          <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" loading="lazy" className="h-full w-full object-cover opacity-85" />
+          <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" width="480" height="360" loading="lazy" decoding="async" className="h-full w-full object-cover opacity-85" />
           <span className="absolute inset-0 m-auto grid h-12 w-16 place-items-center rounded-xl bg-[#c4302b] text-white transition group-hover:scale-105">▶</span>
           <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 p-3 text-sm font-bold text-white">{title}{mm}</span>
         </button>

@@ -58,7 +58,7 @@ export function MeetPage() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
       <div className="flex items-center gap-4">
-        <img src="/media/img/duy-vo-chan-dung.jpg" alt="Duy Vo" width="320" height="320" className="h-20 w-20 rounded-full object-cover ring-4 ring-white shadow" />
+        <img src="/media/img/duy-vo-chan-dung.jpg" alt="Duy Vo" width="320" height="320" decoding="async" className="h-20 w-20 rounded-full object-cover ring-4 ring-white shadow" />
         <div>
           <p className="text-xs font-bold uppercase tracking-wide text-leaf">Giao lưu</p>
           <h1 className="text-3xl font-extrabold leading-tight text-deep">Giao lưu với Duy Vo</h1>

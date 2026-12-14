@@ -142,7 +142,7 @@ function Toolbar({ editor, onUpload }: { editor: Editor; onUpload: (f: File) => 
           <div className="absolute left-0 top-10 z-30 w-60 space-y-1.5 rounded-xl border border-black/10 bg-white p-2.5 shadow-lg">
             <button type="button" onClick={() => fileRef.current?.click()} className="w-full rounded-lg bg-deep py-2 text-sm font-bold text-white">Tải ảnh từ máy / điện thoại</button>
             <button type="button" onClick={() => { const u = window.prompt("Đường dẫn ảnh (vd /media/img/ten-anh.jpg):"); if (u) addImage(u.trim(), ""); setMenu(""); }} className="w-full rounded-lg bg-panel py-2 text-sm font-bold">Dùng đường dẫn ảnh</button>
-            <p className="text-[11px] text-soft">Ảnh được thu nhỏ còn tối đa 1600px trước khi tải lên.</p>
+            <p className="text-[11px] text-soft">Ảnh tự thu nhỏ còn tối đa 1400px và nén WebP trước khi tải lên.</p>
           </div>)}
         <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => void upload(e.target.files?.[0])} />
       </span>
@@ -224,17 +224,18 @@ export function RichEditor({ value, onChange, onUpload, snippets }: {
   );
 }
 
-/** Thu nhỏ ảnh về tối đa 1600px, xuất WebP để trang nhẹ; ảnh nhỏ hơn giữ nguyên định dạng. */
-export async function shrinkImage(file: File, max = 1600, watermark: string | null = null): Promise<Blob> {
+/** Thu nhỏ ảnh về tối đa 1400px, xuất WebP chất lượng 82% để bài viết tải nhanh; chỉ giữ bản gốc nếu đã là WebP rất nhẹ. */
+export async function shrinkImage(file: File, max = 1400, watermark: string | null = null): Promise<Blob> {
   const bmp = await createImageBitmap(file);
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
-  if (scale === 1 && file.size < 600_000 && !watermark) return file;
+  if (scale === 1 && file.type === "image/webp" && file.size < 120_000 && !watermark) return file;
   const cv = document.createElement("canvas");
   cv.width = Math.round(bmp.width * scale); cv.height = Math.round(bmp.height * scale);
   const ctx = cv.getContext("2d")!;
   ctx.drawImage(bmp, 0, 0, cv.width, cv.height);
   if (watermark && Math.min(cv.width, cv.height) >= 200) drawWatermark(ctx, cv.width, cv.height, watermark);
-  return await new Promise<Blob>((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("Không nén được ảnh"))), "image/webp", 0.85));
+  const webp = await new Promise<Blob>((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("Không nén được ảnh"))), "image/webp", 0.82));
+  return scale === 1 && !watermark && webp.size >= file.size ? file : webp;
 }
 
 /** In dấu ấn vào ảnh: chữ trắng có bóng mờ ở góc dưới phải, cỡ chữ theo kích thước ảnh. */
