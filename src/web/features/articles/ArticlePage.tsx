@@ -39,6 +39,16 @@ export function ArticlePage({ embed = false }: { embed?: boolean }) {
       return () => { el.removeEventListener("click", open); el.removeEventListener("keydown", key); };
     });
     // Bảng: gắn nhãn cột cho từng ô để trên điện thoại hiển thị thành thẻ
+    // Bảng soạn trong trình soạn thảo trực quan: bọc .tbl và đưa hàng tiêu đề vào thead
+    root.querySelectorAll<HTMLTableElement>("table").forEach((t) => {
+      if (t.closest(".tbl")) return;
+      const first = t.querySelector("tr");
+      if (!t.tHead && first && first.children.length && [...first.children].every((c) => c.tagName === "TH")) t.createTHead().appendChild(first);
+      const wrap = document.createElement("div");
+      wrap.className = "tbl";
+      t.replaceWith(wrap);
+      wrap.appendChild(t);
+    });
     root.querySelectorAll<HTMLTableElement>(".tbl table").forEach((t) => {
       const heads = [...t.querySelectorAll("thead th")].map((th) => th.textContent?.trim() ?? "");
       if (heads.length < 3) return;

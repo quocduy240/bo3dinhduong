@@ -1,5 +1,6 @@
+import { RichEditor, ensureHeadingIds, shrinkImage } from "./editor/RichEditor";
 import { useAdminSession, ACCESS_LOGOUT_URL } from "../../shared/hooks/useAdminSession";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import {
   TOPICS,
@@ -94,7 +95,6 @@ export function AdminPage() {
   const [editing, setEditing] = useState<ArticleForm | null>(null);
   const [editorMode, setEditorMode] = useState<"edit" | "preview">("edit");
   const [savingArticle, setSavingArticle] = useState(false);
-  const contentRef = useRef<HTMLTextAreaElement>(null);
 
   // Video
   const [videos, setVideos] = useState<AdminVideoDto[] | null>(null);
@@ -233,22 +233,16 @@ export function AdminPage() {
     return videos.filter((v) => videoFilter === "all" || v.status === videoFilter);
   }, [videos, videoFilter]);
 
-  const insertSnippet = (snippet: string) => {
-    if (!editing) return;
-    const el = contentRef.current;
-    if (!el) {
-      setEditing({ ...editing, contentHtml: editing.contentHtml + snippet });
-      return;
-    }
-    const start = el.selectionStart ?? editing.contentHtml.length;
-    const end = el.selectionEnd ?? start;
-    const next = editing.contentHtml.slice(0, start) + snippet + editing.contentHtml.slice(end);
-    setEditing({ ...editing, contentHtml: next });
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(start + snippet.length, start + snippet.length);
-    });
+  const uploadImage = async (file: File): Promise<string> => {
+    const blob = await shrinkImage(file);
+    const fd = new FormData();
+    fd.append("file", blob, file.name);
+    const res = await fetch("/api/admin/media", { method: "POST", headers: authHeaders, body: fd });
+    const j = (await res.json().catch(() => ({}))) as { url?: string; error?: { message?: string } };
+    if (!res.ok || !j.url) throw new Error(j.error?.message ?? `Tải ảnh lỗi ${res.status}`);
+    return j.url;
   };
+
 
   const saveArticle = async (nextStatus?: ArticleStatus) => {
     if (!editing) return;
@@ -265,7 +259,7 @@ export function AdminPage() {
         healthSensitive: editing.healthSensitive,
         status,
         coverUrl: editing.coverUrl.trim() || null,
-        contentHtml: editing.contentHtml,
+        contentHtml: ensureHeadingIds(editing.contentHtml),
       };
       const saved = await apiCall<{ slug: string; status: ArticleStatus }>("/articles", {
         method: "PUT",
@@ -838,30 +832,12 @@ export function AdminPage() {
                 </div>
 
                 <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="text-sm font-bold text-deep" htmlFor="art-html">
-                      Nội dung HTML
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {SNIPPETS.map((sn) => (
-                        <button
-                          key={sn.label}
-                          type="button"
-                          onClick={() => insertSnippet(sn.html)}
-                          className="rounded-full bg-panel px-2.5 py-1 text-xs font-bold text-deep"
-                        >
-                          {sn.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <textarea
-                    id="art-html"
-                    ref={contentRef}
-                    rows={14}
+                  <p className="mb-2 text-sm font-bold text-deep">Nội dung bài viết</p>
+                  <RichEditor
                     value={editing.contentHtml}
-                    onChange={(e) => setEditing({ ...editing, contentHtml: e.target.value })}
-                    className="mt-2 w-full rounded-2xl border border-black/15 bg-paper p-3.5 font-mono text-[13px] leading-relaxed"
+                    onChange={(html) => setEditing((ed) => (ed ? { ...ed, contentHtml: html } : ed))}
+                    onUpload={uploadImage}
+                    snippets={SNIPPETS}
                   />
                 </div>
               </div>

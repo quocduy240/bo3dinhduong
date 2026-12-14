@@ -16,6 +16,7 @@ import { prerenderArticle, prerenderStatic, STATIC_PAGES } from "./modules/seo/h
 import { updateRoutes } from "./modules/updates/http/routes";
 import { healthRoutes } from "./modules/health/http/routes";
 import { accessEmail } from "./core/http/auth";
+import { adminMediaRoutes } from "./modules/media/adminRoutes";
 
 /**
  * Modular monolith: mỗi module tự chứa (domain → application → infrastructure → http)
@@ -42,6 +43,7 @@ export function createApp() {
     .route("/admin/videos", adminVideoRoutes)
     .route("/admin/updates", updateRoutes)
     .route("/admin/health", healthRoutes)
+    .route("/admin/media", adminMediaRoutes)
     // Kiểm tra phiên đăng nhập Gmail (Cloudflare Access) để giao diện /admin vào thẳng, không cần mã
     .get("/admin/me", async (c) => {
       const email = await accessEmail(c);

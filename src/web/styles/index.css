@@ -40,7 +40,7 @@ body { @apply bg-paper text-ink font-sans antialiased; }
 .prose-bo3 a { @apply text-leaf font-semibold underline underline-offset-2; }
 .prose-bo3 figure { @apply my-6; } .prose-bo3 figcaption { @apply text-sm text-soft mt-2; }
 .prose-bo3 svg { @apply w-full h-auto; } .prose-bo3 img { @apply max-w-full h-auto; } .prose-bo3 { overflow-wrap: anywhere; }
-.prose-bo3 .sum { @apply bg-panel rounded-2xl p-5 my-6; } .prose-bo3 .sum > b { @apply block text-deep mb-1; }
+.prose-bo3 .sum { @apply bg-panel rounded-2xl p-5 my-6; } .prose-bo3 .sum > b, .prose-bo3 .sum > p:first-child > b:only-child { @apply block text-deep mb-1; } .prose-bo3 .sum > p:first-child:has(> b:only-child) { @apply m-0; }
 .prose-bo3 .ev { @apply border-l-4 border-leaf bg-white rounded-xl p-4 my-5 shadow-sm; }
 .prose-bo3 .ev .lv { @apply text-xs font-bold uppercase tracking-wide text-leaf mb-1; }
 .prose-bo3 .warn { @apply border-l-4 border-[#d9822b] bg-[#fff6ec] rounded-xl p-4 my-5; }
@@ -89,3 +89,8 @@ body { @apply bg-paper text-ink font-sans antialiased; }
   .prose-bo3 table.cards td:first-child { @apply text-[15px] font-extrabold text-deep pb-2 border-b border-black/10 mb-1; }
   .prose-bo3 table.cards td[data-label]::before { content: attr(data-label); @apply block text-[11px] font-bold uppercase tracking-wide text-leaf; }
 }
+/* Trình soạn thảo /admin */
+.ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; color: var(--color-soft); pointer-events: none; height: 0; }
+.ProseMirror .selectedCell { background: #fff3a8; }
+.ProseMirror img.ProseMirror-selectednode { outline: 3px solid var(--color-sun); }
+.ProseMirror table td, .ProseMirror table th { min-width: 4rem; }

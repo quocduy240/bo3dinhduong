@@ -17,6 +17,15 @@
     "deploy:cf": "wrangler d1 migrations apply bo3-db --remote --config wrangler.jsonc && wrangler deploy"
   },
   "dependencies": {
+    "@tiptap/extension-highlight": "^3.35.2",
+    "@tiptap/extension-image": "^3.35.2",
+    "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/extension-text-align": "^3.35.2",
+    "@tiptap/extension-text-style": "^3.35.2",
+    "@tiptap/extensions": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
     "hono": "^4.13.26",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
