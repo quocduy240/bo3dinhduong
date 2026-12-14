@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import type { VideoDto } from "@shared/contracts";
 import { normalizeVi } from "@shared/text";
 import type { VideoChapter } from "@shared/videoChapters";
@@ -267,10 +267,20 @@ export function VideosPage() {
   const settings = usePublicSettings();
   const { matchDiagram } = usePublicDiagrams();
 
+  const [searchParams] = useSearchParams();
+  const initialVideoParam = searchParams.get("v");
+
   const [topic, setTopic] = useState<TopicFilter>("all");
   const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialVideoParam);
   const [playing, setPlaying] = useState(false);
+
+  useEffect(() => {
+    if (initialVideoParam) {
+      setTopic("all");
+      setSelectedId(initialVideoParam);
+    }
+  }, [initialVideoParam]);
   const [playStart, setPlayStart] = useState(0);
   const [playNonce, setPlayNonce] = useState(0);
   const [activeChapterSec, setActiveChapterSec] = useState<number | null>(null);

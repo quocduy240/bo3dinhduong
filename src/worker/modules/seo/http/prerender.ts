@@ -1,4 +1,5 @@
 import { SITE_NAME } from "@shared/brand";
+import { TOPICS, type Topic } from "@shared/contracts";
 import type { Context } from "hono";
 import type { AppBindings } from "../../../core/env";
 import { container } from "../../../container";
@@ -8,6 +9,96 @@ import { FAQ } from "../../../../shared/faq";
 import { expandDiagramShortcodes } from "@shared/diagramShortcode";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const jsonLdTag = (obj: unknown) =>
+  `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}</script>`;
+
+export function buildArticleJsonLd(
+  siteUrl: string,
+  a: { slug: string; title: string; excerpt: string; updatedAt: string; topic: Topic; coverUrl?: string | null },
+): Record<string, unknown>[] {
+  const url = `${siteUrl}/bai-viet/${a.slug}`;
+  const image = a.coverUrl ? new URL(a.coverUrl, siteUrl).toString() : `${siteUrl}/media/img/bo3-thuc-te.jpg`;
+  const schemas: Record<string, unknown>[] = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: a.title,
+      description: a.excerpt,
+      image,
+      url,
+      inLanguage: "vi",
+      dateModified: a.updatedAt,
+      author: { "@type": "Person", name: "Duy Vo", url: "https://www.youtube.com/@quocduy2401" },
+      publisher: { "@type": "Organization", name: SITE_NAME, url: siteUrl },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Trang chủ", item: `${siteUrl}/` },
+        { "@type": "ListItem", position: 2, name: TOPICS[a.topic] ?? "Kiến thức", item: `${siteUrl}/kien-thuc` },
+        { "@type": "ListItem", position: 3, name: a.title, item: url },
+      ],
+    },
+  ];
+  if (a.slug === "huong-dan-dung-bo-3") {
+    schemas.push({
+      "@context": "https://schema.org",
+      "@type": "HowTo",
+      name: a.title,
+      description: a.excerpt,
+      inLanguage: "vi",
+      step: [
+        {
+          "@type": "HowToStep",
+          position: 1,
+          name: "Làm quen tuần đầu với nửa liều",
+          text: "Ngày 1–3 dùng 2 viên tảo và 1/2 muỗng bột xanh; tăng dần từ ngày 4–7 để hệ tiêu hoá thích nghi êm ái.",
+        },
+        {
+          "@type": "HowToStep",
+          position: 2,
+          name: "Pha ly xanh bằng nước mát hoặc ấm nhẹ dưới 40°C",
+          text: "Lắc bột cỏ lúa mì non và Organic Greens trong 300–350 ml nước nguội để giữ nguyên enzyme và lợi khuẩn.",
+        },
+        {
+          "@type": "HowToStep",
+          position: 3,
+          name: "Uống sau bữa ăn 20–30 phút và cách thuốc tây ít nhất 2 giờ",
+          text: "Uống đủ 1,5–2 lít nước lọc trong ngày và hỏi ý kiến bác sĩ nếu đang dùng thuốc kê đơn.",
+        },
+      ],
+    });
+  }
+  return schemas;
+}
+
+export function buildVideoListJsonLd(
+  siteUrl: string,
+  videos: { youtubeId: string; title: string; publishedAt: string }[],
+): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "Video Duy Vo về Bộ 3 dinh dưỡng xanh",
+    url: `${siteUrl}/video`,
+    numberOfItems: videos.length,
+    itemListElement: videos.map((v, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      item: {
+        "@type": "VideoObject",
+        name: v.title,
+        description: `${v.title} — chia sẻ thực tế từ kênh YouTube Duy Vo.`,
+        thumbnailUrl: `https://i.ytimg.com/vi/${v.youtubeId}/hqdefault.jpg`,
+        uploadDate: v.publishedAt,
+        embedUrl: `https://www.youtube-nocookie.com/embed/${v.youtubeId}`,
+        contentUrl: `https://www.youtube.com/watch?v=${v.youtubeId}`,
+        url: `${siteUrl}/video?v=${v.youtubeId}`,
+      },
+    })),
+  };
+}
 
 /**
  * SEO cho ứng dụng React: Worker dùng HTMLRewriter chèn sẵn tiêu đề, meta, JSON-LD và nội dung bài
@@ -24,13 +115,8 @@ export async function prerenderArticle(c: Context<AppBindings>) {
     return new Response(shell.body, { status: 404, headers: shell.headers });
   }
   const url = `${c.env.SITE_URL}/bai-viet/${a.slug}`;
-  const image = a.coverUrl ? new URL(a.coverUrl, c.env.SITE_URL).toString() : `${c.env.SITE_URL}/img/bo3-thuc-te.jpg`;
-  const ld = {
-    "@context": "https://schema.org", "@type": "Article", headline: a.title, description: a.excerpt, image, url,
-    inLanguage: "vi", dateModified: a.updatedAt,
-    author: { "@type": "Person", name: "Duy Vo", url: "https://www.youtube.com/@quocduy2401" },
-    publisher: { "@type": "Organization", name: SITE_NAME, url: c.env.SITE_URL },
-  };
+  const image = a.coverUrl ? new URL(a.coverUrl, c.env.SITE_URL).toString() : `${c.env.SITE_URL}/media/img/bo3-thuc-te.jpg`;
+  const schemas = buildArticleJsonLd(c.env.SITE_URL, a);
   const ogDims = image.endsWith(".og.png")
     ? `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">`
     : "";
@@ -38,7 +124,7 @@ export async function prerenderArticle(c: Context<AppBindings>) {
 <meta property="og:type" content="article"><meta property="og:title" content="${esc(a.title)}">
 <meta property="og:description" content="${esc(a.excerpt)}"><meta property="og:image" content="${image}">${ogDims}<meta property="og:url" content="${url}">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
+${schemas.map(jsonLdTag).join("")}`;
   return new HTMLRewriter()
     .on('meta[name="description"]', { element: (el) => { el.remove(); } })
     .on("title", { element: (el) => { el.setInnerContent(`${a.title} | ${SITE_NAME}`); } })
@@ -109,6 +195,13 @@ export const STATIC_PAGES: Record<string, StaticPage> = {
     intro: "Sơ đồ trực quan và infographic tóm tắt ngắn gọn giúp nắm nhanh kiến thức Bộ 3 dinh dưỡng xanh, chạm để phóng to hoặc tải về điện thoại.",
     type: "CollectionPage",
   },
+  "/lap-lich": {
+    title: "Lập lịch Bộ 3 dinh dưỡng & Kiểm tra an toàn 60 giây | Chăm sóc sức khoẻ chủ động",
+    description: "Công cụ lập lịch làm quen 7 ngày, giờ uống sau bữa ăn cho tảo Spirulina Chlorella, cỏ lúa mì non và Organic Greens, kiểm tra lưu ý tương tác thuốc và tải thẻ lưu máy.",
+    h1: "Lập lịch Bộ 3 & Kiểm tra an toàn 60 giây",
+    intro: "Chọn 4 thông tin đơn giản để tạo lịch dùng tham khảo từng ngày và kiểm tra các lưu ý cần hỏi ý kiến bác sĩ trước khi dùng.",
+    type: "WebPage",
+  },
 };
 
 export async function prerenderStatic(c: Context<AppBindings>) {
@@ -117,26 +210,41 @@ export async function prerenderStatic(c: Context<AppBindings>) {
   const shell = await c.env.ASSETS.fetch(new Request(new URL("/index.html", c.req.url)));
   if (!page) return shell;
   const url = `${c.env.SITE_URL}${path === "/" ? "/" : path}`;
-  const image = `${c.env.SITE_URL}/img/bo3-thuc-te.jpg`;
+  const image = `${c.env.SITE_URL}/media/img/bo3-thuc-te.jpg`;
   let pillars: { slug: string; title: string; excerpt: string }[] = [];
   try {
     pillars = await cached(c.env.CACHE, "seo:pillars", 3600, async () => (await c.env.DB
       .prepare("SELECT slug, title, excerpt FROM articles WHERE status='published' AND is_pillar=1 ORDER BY updated_at DESC LIMIT 12")
       .all<{ slug: string; title: string; excerpt: string }>()).results);
   } catch { /* D1 lỗi vẫn trả trang, chỉ thiếu danh sách bài */ }
+
+  let videoSchemaTag = "";
+  if (path === "/video") {
+    try {
+      const vids = await cached(c.env.CACHE, "seo:videos", 3600, async () =>
+        (await c.env.DB
+          .prepare("SELECT youtube_id as youtubeId, title, published_at as publishedAt FROM videos WHERE status='published' ORDER BY pinned DESC, published_at DESC LIMIT 20")
+          .all<{ youtubeId: string; title: string; publishedAt: string }>()).results);
+      if (vids.length > 0) {
+        videoSchemaTag = jsonLdTag(buildVideoListJsonLd(c.env.SITE_URL, vids));
+      }
+    } catch { /* D1 lỗi vẫn trả trang */ }
+  }
+
   const site = { "@type": "Organization", name: SITE_NAME, url: c.env.SITE_URL };
   const ld = page.type === "WebSite"
     ? { "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url, inLanguage: "vi", description: page.description,
         publisher: site, author: { "@type": "Person", name: "Duy Vo", url: "https://www.youtube.com/@quocduy2401" } }
     : { "@context": "https://schema.org", "@type": page.type, name: page.h1, url, inLanguage: "vi", description: page.description, isPartOf: site };
+  const faqSchemaTag = path === "/" ? jsonLdTag({
+    "@context": "https://schema.org", "@type": "FAQPage",
+    mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+  }) : "";
   const head = `<meta name="description" content="${esc(page.description)}"><link rel="canonical" href="${url}">${path === "/" ? `<link rel="preload" as="image" href="/media/img/bo3-thuc-te.jpg" fetchpriority="high">` : ""}
 <meta property="og:type" content="website"><meta property="og:site_name" content="${SITE_NAME}"><meta property="og:locale" content="vi_VN">
 <meta property="og:title" content="${esc(page.title)}"><meta property="og:description" content="${esc(page.description)}">
 <meta property="og:image" content="${image}"><meta property="og:url" content="${url}"><meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>${path === "/" ? `<script type="application/ld+json">${JSON.stringify({
-    "@context": "https://schema.org", "@type": "FAQPage",
-    mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
-  }).replace(/</g, "\\u003c")}</script>` : ""}`;
+${jsonLdTag(ld)}${faqSchemaTag}${videoSchemaTag}`;
   const list = pillars.length
     ? `<ul>${pillars.map((p) => `<li><a href="/bai-viet/${esc(p.slug)}">${esc(p.title)}</a>: ${esc(p.excerpt)}</li>`).join("")}</ul>` : "";
   const faq = path === "/" ? `<h2>Hỏi đáp nhanh</h2>${FAQ.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join("")}` : "";

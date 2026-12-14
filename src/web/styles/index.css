@@ -33,6 +33,8 @@ body { @apply bg-paper text-ink font-sans antialiased; }
 
 /* Nội dung bài viết lưu trong D1 dùng các class này (giữ đồng nhất với bản xem trước) */
 .prose-bo3 { @apply text-[17px] leading-[1.75]; }
+.prose-bo3[data-scale="sm"] { @apply text-[15px] leading-[1.7]; }
+.prose-bo3[data-scale="lg"] { @apply text-[20px] leading-[1.85]; }
 .prose-bo3 h2 { @apply text-2xl font-extrabold text-deep mt-10 mb-3 leading-snug; }
 .prose-bo3 h3 { @apply text-lg font-bold mt-6 mb-2; }
 .prose-bo3 p, .prose-bo3 ul, .prose-bo3 ol { @apply my-4; }

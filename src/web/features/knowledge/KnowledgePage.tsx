@@ -111,6 +111,15 @@ export function KnowledgePage() {
             liveDiagram={dailyDiagram}
             eyebrow="Sơ đồ tóm tắt nhanh · Lịch dùng hằng ngày"
           />
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-leaf/30 bg-panel p-5">
+            <div>
+              <b className="block text-lg text-deep">Muốn tạo lịch dùng riêng theo khung giờ của bạn?</b>
+              <p className="mt-0.5 text-sm text-soft">Chọn 4 câu hỏi trong 60 giây để nhận lịch làm quen 7 ngày, kiểm tra lưu ý an toàn và tải thẻ ảnh lưu máy.</p>
+            </div>
+            <Link to="/lap-lich" className="whitespace-nowrap rounded-full bg-deep px-5 py-2.5 text-sm font-bold text-white transition hover:bg-leaf">
+              Mở công cụ lập lịch →
+            </Link>
+          </div>
         </section>
 
         {/* So sánh */}

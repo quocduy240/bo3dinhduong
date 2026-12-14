@@ -19,6 +19,16 @@ export function Layout() {
   const [search, setSearch] = useState(false);
   const down = useScrollDirection() === "down";
   useEffect(() => { scrollTo({ top: 0 }); }, [pathname]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearch((v) => !v);
+      }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, []);
   return (
     <div className="min-h-dvh pb-[calc(8rem+env(safe-area-inset-bottom))] md:pb-0">
       <header className="sticky top-0 z-30 border-b border-black/5 bg-paper/90 backdrop-blur">
@@ -50,6 +60,7 @@ export function Layout() {
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
           <span className="sig text-lg">Duy Vo</span>
+          <Link to="/lap-lich" className="font-semibold text-leaf underline">Lập lịch Bộ 3 (60s)</Link>
           <Link to="/so-do" className="font-semibold text-leaf underline">Kho sơ đồ &amp; Infographic</Link>
           <Link to="/giao-luu" className="font-semibold text-leaf underline">Giao lưu với Duy Vo</Link>
           <Link to="/tai-tro" className="font-semibold text-[#c2410c] underline">Tài trợ Duy Vo</Link>

@@ -14,6 +14,7 @@ import { ArticleCard } from "./ArticleCard";
 import { ImageViewer, type ViewerImage } from "../../shared/ui/ImageViewer";
 import { AuthorBox } from "../../shared/ui/AuthorBox";
 import { useWatermarkText } from "../../shared/hooks/usePublicSettings";
+import { useReaderPrefs, type FontScale } from "../../shared/hooks/useReaderPrefs";
 
 export function ArticlePage({ embed = false }: { embed?: boolean }) {
   const { slug = "" } = useParams();
@@ -23,10 +24,12 @@ export function ArticlePage({ embed = false }: { embed?: boolean }) {
   const progress = useReadingProgress(slug);
   useSeo(a?.title ?? "", a?.excerpt);
   const wm = useWatermarkText();
+  const { fontScale, setFontScale, isSaved, toggleSaved } = useReaderPrefs();
   const [images, setImages] = useState<ViewerImage[]>([]);
   const [viewer, setViewer] = useState<number | null>(null);
   const [diagramZoom, setDiagramZoom] = useState<ViewerImage | null>(null);
   const [tocOpen, setTocOpen] = useState(false);
+  const [shareNote, setShareNote] = useState("");
 
   const renderedHtml = useMemo(() => (a ? expandDiagramShortcodes(a.contentHtml) : undefined), [a]);
   const onZoomDiagram = useCallback((src: string, alt: string) => setDiagramZoom({ src, alt }), []);
@@ -76,8 +79,27 @@ export function ArticlePage({ embed = false }: { embed?: boolean }) {
 
   const toc = useMemo(() => [...(a?.contentHtml.matchAll(/<h2 id="([^"]+)">(.*?)<\/h2>/g) ?? [])].map((m) => ({ id: m[1]!, text: m[2]!.replace(/<[^>]+>/g, "") })), [a]);
 
+  const shareArticle = async () => {
+    if (!a) return;
+    const url = location.href;
+    const text = `${a.title} — ${a.excerpt}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: a.title, text: a.excerpt, url });
+        return;
+      }
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+      setShareNote("Đã chép link gửi Zalo");
+      setTimeout(() => setShareNote(""), 2500);
+    } catch {
+      /* người dùng huỷ chia sẻ */
+    }
+  };
+
   if (error) return <p className="mx-auto max-w-3xl p-6">Không tìm thấy bài viết. <Link className="text-leaf underline" to="/kien-thuc">Xem bản đồ kiến thức</Link></p>;
   if (!a) return <div className="mx-auto max-w-3xl animate-pulse space-y-4 p-6"><div className="h-8 w-3/4 rounded bg-black/10" /><div className="h-4 rounded bg-black/10" /><div className="h-4 w-5/6 rounded bg-black/10" /></div>;
+
+  const saved = isSaved(a.slug);
 
   return (
     <>
@@ -91,8 +113,47 @@ export function ArticlePage({ embed = false }: { embed?: boolean }) {
             <span>Biên soạn và cá nhân hoá bởi <b className="text-ink">Duy Vo</b></span>
             <span>Cập nhật {new Date(a.updatedAt).toLocaleDateString("vi-VN")}</span><span>{a.readingMinutes} phút đọc</span>
           </div>
+          {!embed && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-y border-black/10 py-2.5 text-sm">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-soft">Cỡ chữ</span>
+                <div className="inline-flex rounded-lg border border-black/10 bg-white p-0.5" role="group" aria-label="Điều chỉnh cỡ chữ">
+                  {([["sm", "A−"], ["md", "Chuẩn"], ["lg", "A+"]] as [FontScale, string][]).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setFontScale(key)}
+                      aria-pressed={fontScale === key}
+                      className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-bold transition ${fontScale === key ? "bg-deep text-white" : "text-soft hover:text-deep"}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggleSaved({ slug: a.slug, title: a.title, readingMinutes: a.readingMinutes })}
+                  aria-pressed={saved}
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-bold transition ${saved ? "border-leaf bg-panel text-deep" : "border-black/10 bg-white text-ink hover:border-leaf"}`}
+                >
+                  <span aria-hidden>{saved ? "★" : "☆"}</span>
+                  {saved ? "Đã lưu đọc sau" : "Lưu đọc sau"}
+                </button>
+                <button
+                  type="button"
+                  onClick={shareArticle}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-black/10 bg-white px-3 py-1.5 text-xs font-bold text-ink transition hover:border-leaf hover:text-leaf"
+                >
+                  <span aria-hidden>↗</span>
+                  {shareNote || "Chia sẻ / Gửi Zalo"}
+                </button>
+              </div>
+            </div>
+          )}
           {/* Nội dung do quản trị soạn (đã xác thực token), hiển thị dưới CSP nghiêm ngặt */}
-          <div ref={body} className="prose-bo3 mt-6" dangerouslySetInnerHTML={{ __html: renderedHtml ?? "" }} />
+          <div ref={body} data-scale={fontScale} className="prose-bo3 mt-6" dangerouslySetInnerHTML={{ __html: renderedHtml ?? "" }} />
           {a.updates.length > 0 && (
             <section className="my-8 rounded-2xl border-l-4 border-sun bg-white p-5 shadow-sm">
               <h2 className="text-lg font-extrabold text-deep">Cập nhật mới từ nghiên cứu</h2>

@@ -9,7 +9,7 @@ import { referenceRoutes } from "./modules/references/routes";
 import { glossaryRoutes } from "./modules/glossary/routes";
 import { searchRoutes } from "./modules/search/routes";
 import { mediaRoutes } from "./modules/media/routes";
-import { analyticsRoutes } from "./modules/analytics/routes";
+import { adminInsightsRoutes, analyticsRoutes } from "./modules/analytics/routes";
 import { seoRoutes } from "./modules/seo/http/routes";
 import { embedRoutes } from "./modules/embed/http/routes";
 import { prerenderArticle, prerenderStatic, STATIC_PAGES } from "./modules/seo/http/prerender";
@@ -56,6 +56,7 @@ export function createApp() {
     .route("/admin/contact-requests", adminContactRoutes)
     .route("/diagrams", publicDiagramRoutes)
     .route("/admin/diagrams", adminDiagramRoutes)
+    .route("/admin/insights", adminInsightsRoutes)
     // Kiểm tra phiên đăng nhập Gmail (Google OAuth 2.0 hoặc Cloudflare Access) để giao diện /admin vào thẳng
     .get("/admin/me", async (c) => {
       const id = await adminIdentity(c);

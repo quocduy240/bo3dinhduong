@@ -24,12 +24,15 @@ import { ProductConsultBlock } from "../../shared/ui/ProductConsultBlock";
 import { useArticleEnhancer } from "../../shared/hooks/useArticleEnhancer";
 import { DuyVoPanel } from "./DuyVoPanel";
 import { DiagramPickerPanel, type GenerateDiagramParams } from "./DiagramPickerPanel";
+import { ArticleAuditPanel } from "./ArticleAuditPanel";
+import { InsightsPanel, type AdminInsightsSnapshot } from "./InsightsPanel";
+import { auditArticleDraft } from "@shared/articleAudit";
 import type { PublicDuyVoSettings } from "@shared/duyvo";
 import { formatSeconds, sanitizePreviewHtml } from "@shared/sanitizePreviewHtml";
 
 const TOPIC_ENTRIES = Object.entries(TOPICS) as [Topic, string][];
 
-type Tab = "articles" | "videos" | "alerts" | "duyvo";
+type Tab = "articles" | "videos" | "alerts" | "insights" | "duyvo";
 type ArticleFilter = "all" | ArticleStatus;
 type VideoFilter = "all" | VideoStatus;
 
@@ -129,6 +132,11 @@ export function AdminPage() {
   const [health, setHealth] = useState<AdminHealthSummaryDto | null>(null);
   const [runningHealth, setRunningHealth] = useState(false);
 
+  // Thống kê nhu cầu độc giả & chuyển đổi
+  const [insights, setInsights] = useState<AdminInsightsSnapshot | null>(null);
+  const [loadingInsights, setLoadingInsights] = useState(false);
+  const [confirmBlockerPublish, setConfirmBlockerPublish] = useState(false);
+
   // Sơ đồ Mermaid qua Service Binding MERMAID_SVC
   const [diagrams, setDiagrams] = useState<AdminDiagramDto[]>([]);
   const [diagramsAvailable, setDiagramsAvailable] = useState(true);
@@ -138,6 +146,19 @@ export function AdminPage() {
   const previewHtml = useMemo(
     () => (editing ? expandDiagramShortcodes(sanitizePreviewHtml(editing.contentHtml)) : ""),
     [editing?.contentHtml],
+  );
+  const auditReport = useMemo(
+    () =>
+      editing
+        ? auditArticleDraft({
+            title: editing.title,
+            excerpt: editing.excerpt,
+            coverUrl: editing.coverUrl,
+            contentHtml: editing.contentHtml,
+            healthSensitive: editing.healthSensitive,
+          })
+        : null,
+    [editing],
   );
   useArticleEnhancer(previewRef, editorMode === "preview" ? previewHtml : undefined, undefined, null, {
     editableDiagrams: true,
@@ -191,7 +212,7 @@ export function AdminPage() {
     setLoading(true);
     setAuthError("");
     try {
-      const [arts, vids, hlth, diags] = await Promise.all([
+      const [arts, vids, hlth, diags, ins] = await Promise.all([
         apiCall<AdminArticleDto[]>("/admin/articles"),
         apiCall<AdminVideoDto[]>("/admin/videos"),
         apiCall<AdminHealthSummaryDto>("/admin/health").catch(() => null),
@@ -199,12 +220,14 @@ export function AdminPage() {
           diagrams: [],
           serviceAvailable: false,
         })),
+        apiCall<AdminInsightsSnapshot>("/admin/insights").catch(() => null),
       ]);
       setArticles(arts);
       setVideos(vids);
       setHealth(hlth);
       setDiagrams(diags.diagrams);
       setDiagramsAvailable(diags.serviceAvailable);
+      setInsights(ins);
       setVideoDrafts(Object.fromEntries(vids.map((v) => [v.youtubeId, v])));
     } catch (e) {
       setMsg({ kind: "err", text: (e as Error).message });
@@ -212,6 +235,18 @@ export function AdminPage() {
       setLoading(false);
     }
   }, [apiCall, signedIn]);
+
+  const refreshInsights = useCallback(async () => {
+    setLoadingInsights(true);
+    try {
+      const ins = await apiCall<AdminInsightsSnapshot>("/admin/insights");
+      setInsights(ins);
+    } catch (e) {
+      setMsg({ kind: "err", text: (e as Error).message });
+    } finally {
+      setLoadingInsights(false);
+    }
+  }, [apiCall]);
 
   const refreshDiagrams = useCallback(async () => {
     setLoadingDiagrams(true);
@@ -328,9 +363,18 @@ export function AdminPage() {
   };
 
 
-  const saveArticle = async (nextStatus?: ArticleStatus) => {
+  const saveArticle = async (nextStatus?: ArticleStatus, bypassBlockers = false) => {
     if (!editing) return;
     const status = nextStatus ?? editing.status;
+    if (status === "published" && auditReport && auditReport.blockers.length > 0 && !bypassBlockers) {
+      setConfirmBlockerPublish(true);
+      setMsg({
+        kind: "err",
+        text: "Phát hiện cụm từ nhạy cảm cần kiểm tra trước khi đăng. Hãy xem hộp Kiểm tra tuân thủ ở phía trên hoặc xác nhận nếu ngữ cảnh phù hợp.",
+      });
+      return;
+    }
+    setConfirmBlockerPublish(false);
     setSavingArticle(true);
     setMsg(null);
     try {
@@ -540,18 +584,18 @@ export function AdminPage() {
             </button>
           </div>
         </div>
-        <nav className="mx-auto grid max-w-4xl grid-cols-4 border-t border-black/5 px-4">
+        <nav className="mx-auto grid max-w-4xl grid-cols-5 border-t border-black/5 px-2 sm:px-4">
           <button
             type="button"
             onClick={() => {
               setTab("articles");
               setMsg(null);
             }}
-            className={`border-b-2 py-2.5 text-sm font-bold ${
+            className={`whitespace-nowrap border-b-2 py-2.5 text-xs font-bold sm:text-sm ${
               tab === "articles" ? "border-deep text-deep" : "border-transparent text-soft"
             }`}
           >
-            Bài viết ({articles?.length ?? 0})
+            Bài ({articles?.length ?? 0})
           </button>
           <button
             type="button"
@@ -560,7 +604,7 @@ export function AdminPage() {
               setEditing(null);
               setMsg(null);
             }}
-            className={`border-b-2 py-2.5 text-sm font-bold ${
+            className={`whitespace-nowrap border-b-2 py-2.5 text-xs font-bold sm:text-sm ${
               tab === "videos" ? "border-deep text-deep" : "border-transparent text-soft"
             }`}
           >
@@ -573,13 +617,13 @@ export function AdminPage() {
               setEditing(null);
               setMsg(null);
             }}
-            className={`border-b-2 py-2.5 text-sm font-bold ${
+            className={`whitespace-nowrap border-b-2 py-2.5 text-xs font-bold sm:text-sm ${
               tab === "alerts" ? "border-deep text-deep" : "border-transparent text-soft"
             }`}
           >
             Cảnh báo{" "}
             <span
-              className={`ml-1 inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-xs ${
+              className={`ml-0.5 inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] ${
                 alertCount > 0 ? "bg-[#d9822b] text-white" : "bg-black/10 text-soft"
               }`}
             >
@@ -589,11 +633,24 @@ export function AdminPage() {
           <button
             type="button"
             onClick={() => {
+              setTab("insights");
+              setEditing(null);
+              setMsg(null);
+            }}
+            className={`whitespace-nowrap border-b-2 py-2.5 text-xs font-bold sm:text-sm ${
+              tab === "insights" ? "border-deep text-deep" : "border-transparent text-soft"
+            }`}
+          >
+            Thống kê
+          </button>
+          <button
+            type="button"
+            onClick={() => {
               setTab("duyvo");
               setEditing(null);
               setMsg(null);
             }}
-            className={`border-b-2 py-2.5 text-sm font-bold ${
+            className={`whitespace-nowrap border-b-2 py-2.5 text-xs font-bold sm:text-sm ${
               tab === "duyvo" ? "border-deep text-deep" : "border-transparent text-soft"
             }`}
           >
@@ -1021,6 +1078,38 @@ export function AdminPage() {
               </article>
             )}
 
+            {auditReport && (
+              <ArticleAuditPanel
+                report={auditReport}
+                onEnableHealthSensitive={() => {
+                  setEditing((ed) => (ed ? { ...ed, healthSensitive: true } : ed));
+                  setMsg({ kind: "ok", text: "Đã bật cờ Nhạy cảm sức khoẻ cho bài viết." });
+                }}
+              />
+            )}
+
+            {confirmBlockerPublish && (
+              <div className="rounded-2xl border border-[#d9822b]/50 bg-[#fff1ec] p-4 text-sm text-[#a23b1c]">
+                <p className="font-bold">Bài viết đang có cảnh báo tuân thủ ở trên. Bạn có chắc muốn đăng ngay không?</p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmBlockerPublish(false)}
+                    className="rounded-full border border-[#a23b1c]/30 bg-white px-4 py-1.5 text-xs font-bold text-[#a23b1c]"
+                  >
+                    Quay lại sửa bài
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void saveArticle("published", true)}
+                    className="rounded-full bg-[#a23b1c] px-4 py-1.5 text-xs font-bold text-white"
+                  >
+                    Đã kiểm tra ngữ cảnh, vẫn đăng
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="sticky bottom-3 z-10 flex flex-wrap gap-2 rounded-3xl border border-black/10 bg-white/95 p-3 shadow-lg backdrop-blur">
               <button
                 type="button"
@@ -1359,6 +1448,27 @@ export function AdminPage() {
               )}
             </div>
           </section>
+        )}
+        {/* TAB 4: THỐNG KÊ NHU CẦU ĐỘC GIẢ & CHUYỂN ĐỔI */}
+        {tab === "insights" && (
+          <InsightsPanel
+            data={insights}
+            loading={loadingInsights}
+            onRefresh={() => void refreshInsights()}
+            onDraftFromTopic={(query) => {
+              const title = `Giải đáp: ${query.charAt(0).toUpperCase()}${query.slice(1)}`;
+              setTab("articles");
+              setEditing({
+                ...EMPTY_FORM,
+                title,
+                slug: slugify(title),
+                excerpt: `Tổng hợp thông tin khoa học và lưu ý an toàn về chủ đề "${query}" trong chuỗi kiến thức Bộ 3 dinh dưỡng xanh.`,
+                contentHtml: `<div class="sum"><b>Tóm tắt nhanh</b><p>Giải đáp câu hỏi nhiều bà con tìm kiếm về "${query}" dựa trên tài liệu công khai.</p></div>\n<h2 id="tong-quan">1. Tổng quan về ${query}</h2>\n<p></p>\n<h2 id="luu-y">2. Lưu ý khi áp dụng</h2>\n<p>Sản phẩm là thực phẩm bổ sung, không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh.</p>`,
+              });
+              setEditorMode("edit");
+              setMsg({ kind: "ok", text: `Đã tạo bản nháp từ từ khoá độc giả tìm kiếm: "${query}".` });
+            }}
+          />
         )}
       </main>
     </div>
