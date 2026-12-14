@@ -6,7 +6,7 @@ export const DEFAULT_SETTINGS: DuyVoSettings = {
   watermark: { enabled: false, text: "Duy Vo", burnInUploads: false },
   sponsor: { enabled: false, bankName: "", bankBin: "", accountName: "", accountNumber: "", transferNote: "", paypalEmail: "", message: "" },
   contact: { enabled: false, zalo: "", email: "", intro: "" },
-  videos: { enabled: false, heading: "", intro: "", items: [] },
+  videos: { enabled: false, heading: "", intro: "", channelBlurb: "", items: [] },
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -27,7 +27,7 @@ export function withDefaults(partial: Partial<DuyVoSettings> | null): DuyVoSetti
     watermark: { ...DEFAULT_SETTINGS.watermark, ...partial.watermark },
     sponsor: { ...DEFAULT_SETTINGS.sponsor, ...partial.sponsor },
     contact: { ...DEFAULT_SETTINGS.contact, ...partial.contact },
-    videos: { ...DEFAULT_SETTINGS.videos, ...partial.videos, items: partial.videos?.items ?? [] },
+    videos: { ...DEFAULT_SETTINGS.videos, ...partial.videos, items: (partial.videos?.items ?? []).map((v) => ({ ...v, topic: v.topic ?? "", highlight: v.highlight ?? "" })) },
     updatedAt: partial.updatedAt ?? DEFAULT_SETTINGS.updatedAt,
   };
 }

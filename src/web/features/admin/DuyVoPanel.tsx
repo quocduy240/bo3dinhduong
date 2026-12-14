@@ -108,6 +108,7 @@ export function DuyVoPanel({ apiCall }: { apiCall: ApiCall }) {
           <Field label="Tiêu đề khối video"><input className={input} value={s.videos.heading} onChange={(e) => up("videos", { heading: e.target.value })} /></Field>
           <Field label="Lời dẫn"><input className={input} value={s.videos.intro} onChange={(e) => up("videos", { intro: e.target.value })} /></Field>
         </div>
+        <Field label="Mô tả thẻ kênh YouTube"><textarea className={input} rows={2} value={s.videos.channelBlurb} onChange={(e) => up("videos", { channelBlurb: e.target.value })} /></Field>
         <VideoListEditor items={s.videos.items} onChange={(items) => up("videos", { items })} />
       </Card>
 
@@ -138,7 +139,7 @@ export function DuyVoPanel({ apiCall }: { apiCall: ApiCall }) {
   );
 }
 
-const EMPTY_VIDEO: SponsorVideo = { youtubeId: "", title: "", duration: "", summary: "", chaptersText: "", expandedText: "" };
+const EMPTY_VIDEO: SponsorVideo = { youtubeId: "", title: "", topic: "", highlight: "", duration: "", summary: "", chaptersText: "", expandedText: "" };
 
 /** Danh sách video: dán link YouTube, nhập mốc thời gian (dán từ mô tả YouTube) và bản mở rộng; sắp xếp thứ tự. */
 function VideoListEditor({ items, onChange }: { items: SponsorVideo[]; onChange: (items: SponsorVideo[]) => void }) {
@@ -172,9 +173,13 @@ function VideoListEditor({ items, onChange }: { items: SponsorVideo[]; onChange:
             </div>
             <div className="mt-3 space-y-3">
               <Field label="Tiêu đề"><input className={input} value={v.title} onChange={(e) => set(i, { title: e.target.value })} /></Field>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Nhãn chủ đề"><input className={input} value={v.topic} onChange={(e) => set(i, { topic: e.target.value })} /></Field>
+                <Field label="Dấu ấn nổi bật" hint="Ví dụ: 151K+ lượt xem · 01/11/2022"><input className={input} value={v.highlight} onChange={(e) => set(i, { highlight: e.target.value })} /></Field>
+              </div>
               <Field label="Tóm tắt"><textarea className={input} rows={2} value={v.summary} onChange={(e) => set(i, { summary: e.target.value })} /></Field>
-              <Field label={`Mốc thời gian (${ch} mốc)`} hint='Mỗi dòng: "06:00 | Nhãn mốc | Giải thích thêm". Dán thẳng danh sách mốc từ mô tả YouTube cũng được.'>
-                <textarea className={`${input} font-mono text-[13px]`} rows={5} value={v.chaptersText} onChange={(e) => set(i, { chaptersText: e.target.value })} />
+              <Field label={`Mốc thời gian (${ch} mốc)`} hint='Mỗi mốc: "06:00 | Tiêu đề | Tóm tắt một dòng". Dòng "- ..." bên dưới là ý chi tiết; "- 03:12 ..." là mốc phụ bấm được. Dán danh sách mốc từ mô tả YouTube cũng được.'>
+                <textarea className={`${input} font-mono text-[13px]`} rows={10} value={v.chaptersText} onChange={(e) => set(i, { chaptersText: e.target.value })} />
               </Field>
               <Field label={`Bản mở rộng nội dung (${ex} mục)`} hint='Dòng "## Tiêu đề" mở một mục; các đoạn cách nhau một dòng trống.'>
                 <textarea className={input} rows={6} value={v.expandedText} onChange={(e) => set(i, { expandedText: e.target.value })} />

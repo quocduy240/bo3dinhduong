@@ -33,6 +33,10 @@ export interface ContactSettings {
 export interface SponsorVideo {
   youtubeId: string;
   title: string;
+  /** Nhãn chủ đề, ví dụ "Triết lý sức khoẻ & cân bằng". */
+  topic: string;
+  /** Dấu ấn nổi bật, ví dụ "151K+ lượt xem · 01/11/2022". */
+  highlight: string;
   /** Ví dụ "41:10". */
   duration: string;
   summary: string;
@@ -46,6 +50,8 @@ export interface VideoShowcaseSettings {
   enabled: boolean;
   heading: string;
   intro: string;
+  /** Mô tả trên thẻ kênh YouTube ở cột phải. */
+  channelBlurb: string;
   items: SponsorVideo[];
 }
 

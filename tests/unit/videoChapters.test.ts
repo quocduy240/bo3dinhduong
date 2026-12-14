@@ -9,10 +9,11 @@ describe("mốc thời gian video", () => {
     expect(timeToSeconds("6:75")).toBeNull();
   });
   it("đọc dòng mô tả YouTube và dòng có giải thích", () => {
-    const c = parseChapters("0:00 Mở đầu\n19:20 | Đạm động vật | Giải thích A\n- thêm ý B\nlinh tinh không mốc\n06:00 - Sáu chức năng");
+    const c = parseChapters("0:00 Mở đầu\n19:20 | Đạm động vật | Giải thích A\n- thêm ý B\n- 20:05 Mốc phụ C\nnối tiếp\n06:00 - Sáu chức năng");
     expect(c.map((x) => x.seconds)).toEqual([0, 360, 1160]);
     expect(c[1]!.label).toBe("Sáu chức năng");
-    expect(c[2]!.detail).toBe("Giải thích A thêm ý B linh tinh không mốc");
+    expect(c[2]!.detail).toBe("Giải thích A nối tiếp");
+    expect(c[2]!.points).toEqual([{ text: "thêm ý B" }, { time: "20:05", seconds: 1205, text: "Mốc phụ C" }]);
   });
   it("bản mở rộng theo mục", () => {
     const s = parseExpanded("Lời dẫn.\n\n## Đông y\nĐoạn 1\ndòng tiếp\n\nĐoạn 2\n## Tây y\nĐoạn 3");
