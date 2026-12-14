@@ -53,6 +53,7 @@ export interface ArticleUpdateDto {
 export interface VideoDto {
   youtubeId: string;
   title: string;
+  description?: string;
   topic: Topic;
   startSeconds: number;
   publishedAt: string | null;

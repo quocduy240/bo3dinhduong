@@ -1,7 +1,7 @@
 import type { AdminVideoPatch, Topic, VideoDto, VideoStatus } from "@shared/contracts";
 import type { VideoRecord, VideoRepository } from "../application/ports";
 
-interface Row { youtube_id: string; title: string; topic: Topic; start_seconds: number; published_at: string | null }
+interface Row { youtube_id: string; title: string; description?: string | null; topic: Topic; start_seconds: number; published_at: string | null }
 interface FullRow extends Row {
   description: string;
   is_bo3: number;
@@ -11,7 +11,12 @@ interface FullRow extends Row {
 }
 
 const dto = (r: Row): VideoDto => ({
-  youtubeId: r.youtube_id, title: r.title, topic: r.topic, startSeconds: r.start_seconds, publishedAt: r.published_at,
+  youtubeId: r.youtube_id,
+  title: r.title,
+  description: r.description ?? "",
+  topic: r.topic,
+  startSeconds: r.start_seconds,
+  publishedAt: r.published_at,
 });
 
 const full = (r: FullRow): VideoRecord => ({
@@ -32,7 +37,7 @@ export class D1VideoRepository implements VideoRepository {
 
   async byTopic(topic: Topic, limit: number, { nearProduct }: { nearProduct: boolean }) {
     const { results } = await this.db
-      .prepare(`SELECT youtube_id,title,topic,start_seconds,published_at FROM videos
+      .prepare(`SELECT youtube_id,title,description,topic,start_seconds,published_at FROM videos
                 WHERE status='published' AND (topic = ?1 OR topic = 'bo3') ${nearProduct ? "AND near_product_allowed = 1" : ""}
                 ORDER BY pinned DESC, published_at DESC LIMIT ?2`)
       .bind(topic, limit).all<Row>();
@@ -41,7 +46,7 @@ export class D1VideoRepository implements VideoRepository {
 
   async latest(limit: number) {
     const { results } = await this.db
-      .prepare(`SELECT youtube_id,title,topic,start_seconds,published_at FROM videos
+      .prepare(`SELECT youtube_id,title,description,topic,start_seconds,published_at FROM videos
                 WHERE status='published' AND is_bo3 = 1 ORDER BY pinned DESC, published_at DESC LIMIT ?1`)
       .bind(limit).all<Row>();
     return results.map(dto);
