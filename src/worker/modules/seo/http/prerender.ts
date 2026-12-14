@@ -1,3 +1,4 @@
+import { SITE_NAME } from "@shared/brand";
 import type { Context } from "hono";
 import type { AppBindings } from "../../../core/env";
 import { container } from "../../../container";
@@ -27,7 +28,7 @@ export async function prerenderArticle(c: Context<AppBindings>) {
     "@context": "https://schema.org", "@type": "Article", headline: a.title, description: a.excerpt, image, url,
     inLanguage: "vi", dateModified: a.updatedAt,
     author: { "@type": "Person", name: "Duy Vo", url: "https://www.youtube.com/@quocduy2401" },
-    publisher: { "@type": "Organization", name: "Bộ 3 dinh dưỡng", url: c.env.SITE_URL },
+    publisher: { "@type": "Organization", name: SITE_NAME, url: c.env.SITE_URL },
   };
   const head = `<meta name="description" content="${esc(a.excerpt)}"><link rel="canonical" href="${url}">
 <meta property="og:type" content="article"><meta property="og:title" content="${esc(a.title)}">
@@ -36,7 +37,7 @@ export async function prerenderArticle(c: Context<AppBindings>) {
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
   return new HTMLRewriter()
     .on('meta[name="description"]', { element: (el) => { el.remove(); } })
-    .on("title", { element: (el) => { el.setInnerContent(`${a.title} | Bộ 3 dinh dưỡng`); } })
+    .on("title", { element: (el) => { el.setInnerContent(`${a.title} | ${SITE_NAME}`); } })
     .on("head", { element: (el) => { el.append(head, { html: true }); } })
     .on("div#root", { element: (el) => {
       el.setInnerContent(`<main class="ssr-article prose-bo3"><h1>${esc(a.title)}</h1>${a.contentHtml}</main>`, { html: true });
@@ -49,35 +50,35 @@ type StaticPage = { title: string; description: string; h1: string; intro: strin
 /** Thông tin SEO cho các trang tĩnh của React (trang chủ, bản đồ kiến thức, thư viện, video). */
 export const STATIC_PAGES: Record<string, StaticPage> = {
   "/": {
-    title: "Bộ 3 dinh dưỡng xanh | Tảo Spirulina Chlorella, cỏ lúa mì non, Organic Greens",
+    title: "Chăm sóc sức khoẻ chủ động | Bộ 3 dinh dưỡng xanh: tảo Spirulina Chlorella, cỏ lúa mì non, Organic Greens",
     description: "Chuyên trang kiến thức chuyên sâu về bộ 3 dinh dưỡng xanh: tảo Spirulina Chlorella, cỏ lúa mì non và Organic Greens. Thành phần, tiêu chuẩn chất lượng Mỹ, nghiên cứu, cách dùng. Biên soạn và cá nhân hoá bởi Duy Vo.",
     h1: "Bộ 3 dinh dưỡng xanh",
     intro: "Tảo Spirulina Chlorella, cỏ lúa mì non và Organic Greens: phân tích thành phần, cách đọc nhãn thật, mức bằng chứng khoa học và cách dùng hằng ngày.",
     type: "WebSite",
   },
   "/kien-thuc": {
-    title: "Bản đồ kiến thức bộ 3 dinh dưỡng | Bộ 3 dinh dưỡng",
+    title: "Bản đồ kiến thức bộ 3 dinh dưỡng | Chăm sóc sức khoẻ chủ động",
     description: "Lộ trình đọc, bảng so sánh bộ 3, dưỡng chất chính, chuỗi chất lượng, mức bằng chứng, hiểu lầm thường gặp và từ điển thuật ngữ về tảo, cỏ lúa mì non, Organic Greens.",
     h1: "Bản đồ kiến thức",
     intro: "Các chủ đề, lộ trình đọc theo nhu cầu và từ điển thuật ngữ, liên kết chặt với nhau để đọc sâu mà không cần rời trang.",
     type: "CollectionPage",
   },
   "/thu-vien-tai-lieu": {
-    title: "Thư viện tài liệu: nghiên cứu, sách, tổ chức | Bộ 3 dinh dưỡng",
+    title: "Thư viện tài liệu: nghiên cứu, sách, tổ chức | Chăm sóc sức khoẻ chủ động",
     description: "Thư viện nghiên cứu khoa học, sách và tài liệu của các tổ chức uy tín về tảo Spirulina, Chlorella, cỏ lúa mì và rau xanh, có ghi mức bằng chứng.",
     h1: "Thư viện tài liệu",
     intro: "Nghiên cứu, sách và tài liệu của nhiều nhà khoa học và tổ chức trên thế giới, lọc theo chủ đề và mức bằng chứng.",
     type: "CollectionPage",
   },
   "/cach-bien-soan": {
-    title: "Cách Duy Vo biên soạn: nguồn, mức bằng chứng, nguyên tắc | Bộ 3 dinh dưỡng",
+    title: "Cách Duy Vo biên soạn: nguồn, mức bằng chứng, nguyên tắc | Chăm sóc sức khoẻ chủ động",
     description: "Ai biên soạn chuyên trang bộ 3 dinh dưỡng, thông tin lấy từ đâu, cách xếp mức bằng chứng, nguyên tắc tuân thủ quy định thực phẩm bổ sung và cách cập nhật nội dung.",
     h1: "Cách Duy Vo biên soạn",
     intro: "Nguồn thông tin, cách xếp mức bằng chứng, nguyên tắc tuân thủ và quy trình cập nhật có kiểm duyệt của chuyên trang.",
     type: "WebPage",
   },
   "/video": {
-    title: "Video Duy Vo về bộ 3 dinh dưỡng | Bộ 3 dinh dưỡng",
+    title: "Video Duy Vo về bộ 3 dinh dưỡng | Chăm sóc sức khoẻ chủ động",
     description: "Video Duy Vo chia sẻ cách dùng thực tế tảo Spirulina Chlorella, cỏ lúa mì non và Organic Greens, tự cập nhật từ kênh YouTube @quocduy2401.",
     h1: "Video Duy Vo",
     intro: "Video dùng sản phẩm thật từ kênh YouTube Duy Vo, tự cập nhật khi có video mới.",
@@ -98,13 +99,13 @@ export async function prerenderStatic(c: Context<AppBindings>) {
       .prepare("SELECT slug, title, excerpt FROM articles WHERE status='published' AND is_pillar=1 ORDER BY updated_at DESC LIMIT 12")
       .all<{ slug: string; title: string; excerpt: string }>()).results);
   } catch { /* D1 lỗi vẫn trả trang, chỉ thiếu danh sách bài */ }
-  const site = { "@type": "Organization", name: "Bộ 3 dinh dưỡng", url: c.env.SITE_URL };
+  const site = { "@type": "Organization", name: SITE_NAME, url: c.env.SITE_URL };
   const ld = page.type === "WebSite"
-    ? { "@context": "https://schema.org", "@type": "WebSite", name: "Bộ 3 dinh dưỡng xanh", url, inLanguage: "vi", description: page.description,
+    ? { "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url, inLanguage: "vi", description: page.description,
         publisher: site, author: { "@type": "Person", name: "Duy Vo", url: "https://www.youtube.com/@quocduy2401" } }
     : { "@context": "https://schema.org", "@type": page.type, name: page.h1, url, inLanguage: "vi", description: page.description, isPartOf: site };
   const head = `<meta name="description" content="${esc(page.description)}"><link rel="canonical" href="${url}">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Bộ 3 dinh dưỡng"><meta property="og:locale" content="vi_VN">
+<meta property="og:type" content="website"><meta property="og:site_name" content="${SITE_NAME}"><meta property="og:locale" content="vi_VN">
 <meta property="og:title" content="${esc(page.title)}"><meta property="og:description" content="${esc(page.description)}">
 <meta property="og:image" content="${image}"><meta property="og:url" content="${url}"><meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>${path === "/" ? `<script type="application/ld+json">${JSON.stringify({

@@ -7,6 +7,7 @@ import { useSeo } from "../../shared/hooks/useSeo";
 import { useArticleEnhancer } from "../../shared/hooks/useArticleEnhancer";
 import { useReadingProgress } from "../../shared/hooks/useReadingProgress";
 import { ProductConsultBlock } from "../../shared/ui/ProductConsultBlock";
+import { ConsultButton } from "../../shared/ui/ConsultButton";
 import { LiteYouTube } from "../../shared/ui/LiteYouTube";
 import { ArticleCard } from "./ArticleCard";
 import { ImageViewer, type ViewerImage } from "../../shared/ui/ImageViewer";
@@ -95,7 +96,13 @@ export function ArticlePage({ embed = false }: { embed?: boolean }) {
               ))}
             </section>
           )}
-          {a.showProductBlock && <ProductConsultBlock medium={`bai-viet-${a.slug}`} />}
+          {a.showProductBlock ? <ProductConsultBlock medium={`bai-viet-${a.slug}`} /> : (
+            <aside className="my-10 rounded-3xl bg-panel p-6">
+              <p className="text-lg font-extrabold text-deep">Muốn bắt đầu thay đổi bữa ăn từ hôm nay?</p>
+              <p className="mt-1 text-soft">Tư vấn viên Thực Dưỡng Phúc Thọ gợi ý thực đơn thực dưỡng đơn giản, hợp với gia đình bạn.</p>
+              <ConsultButton medium={`bai-viet-${a.slug}`} healthSensitive label="Xin thực đơn thực dưỡng" className="mt-4 w-full sm:w-auto" />
+            </aside>
+          )}
           {a.videos.length > 0 && (
             <section className="mt-10">
               <h2 className="mb-3 text-xl font-extrabold text-deep">Video liên quan từ kênh Duy Vo</h2>

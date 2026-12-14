@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { useSeo } from "../../shared/hooks/useSeo";
 import { LEVELS } from "../library/LibraryPage";
 import { YT_CHANNEL } from "../../shared/ui/config";
+import { RELATIONSHIP_NOTE } from "@shared/brand";
 
 /** Trang minh bạch: ai biên soạn, lấy thông tin từ đâu, xếp mức bằng chứng thế nào, nguyên tắc tuân thủ. */
 export function EditorialPage() {
@@ -12,7 +13,7 @@ export function EditorialPage() {
       <h1 className="mt-2 text-3xl font-extrabold leading-tight text-deep sm:text-4xl">Cách Duy Vo biên soạn</h1>
       <div className="mt-6 flex items-center gap-4 rounded-3xl bg-panel p-5">
         <img src="/media/img/duy-vo-chan-dung.jpg" alt="Duy Vo" width="320" height="320" className="h-20 w-20 rounded-full object-cover" />
-        <p className="text-[15px]"><b className="text-deep">Duy Vo</b> dùng bộ 3 hằng ngày và chia sẻ trải nghiệm thật trên kênh <a href={YT_CHANNEL} target="_blank" rel="noopener" className="font-semibold text-leaf underline">YouTube @quocduy2401</a>. Chuyên trang này gom lại những gì Duy Vo đã tìm hiểu, để bà con đọc kỹ trước khi quyết định.</p>
+        <p className="text-[15px]"><b className="text-deep">Duy Vo</b> dùng bộ 3 hằng ngày và chia sẻ trải nghiệm thật trên kênh <a href={YT_CHANNEL} target="_blank" rel="noopener" className="font-semibold text-leaf underline">YouTube @quocduy2401</a>. Các bài viết do Duy Vo tổng hợp và nghiên cứu chuyên sâu từ các chuyên gia và tài liệu đáng tin cậy, để bà con đọc kỹ trước khi quyết định. {RELATIONSHIP_NOTE}</p>
       </div>
 
       <div className="prose-bo3 mt-8">

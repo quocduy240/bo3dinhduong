@@ -109,7 +109,7 @@ export function AdminPage() {
 
   useEffect(() => {
     const prevTitle = document.title;
-    document.title = "Quản trị | Bộ 3 dinh dưỡng xanh";
+    document.title = "Quản trị | Chăm sóc sức khoẻ chủ động";
     let meta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
     const created = !meta;
     if (!meta) {

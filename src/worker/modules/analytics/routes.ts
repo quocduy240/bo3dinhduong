@@ -7,7 +7,7 @@ import type { AppBindings } from "../../core/env";
  * Sự kiện chính: lượt đọc bài, lượt bấm "Được tư vấn", lượt phát video, độ sâu đọc.
  */
 const event = z.object({
-  name: z.enum(["page_view", "consult_click", "call_click", "video_play", "read_depth", "search"]),
+  name: z.enum(["page_view", "consult_click", "consult_intent", "zalo_open", "copy_question", "call_click", "video_play", "read_depth", "search"]),
   path: z.string().max(200),
   label: z.string().max(120).default(""),
   value: z.number().min(0).max(100000).default(0),

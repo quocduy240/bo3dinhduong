@@ -4,6 +4,8 @@ import { ConsultButton } from "../shared/ui/ConsultButton";
 import { ConsultPhones } from "../shared/ui/ConsultPhones";
 import { consultUrl } from "../shared/ui/config";
 import { SearchDialog } from "../features/search/SearchDialog";
+import { RELATIONSHIP_NOTE, SITE_NAME } from "@shared/brand";
+import { useScrollDirection } from "../shared/hooks/useScrollDirection";
 
 const tabs = [
   ["/", "Trang chủ", "M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"],
@@ -15,12 +17,13 @@ const tabs = [
 export function Layout() {
   const { pathname } = useLocation();
   const [search, setSearch] = useState(false);
+  const down = useScrollDirection() === "down";
   useEffect(() => { scrollTo({ top: 0 }); }, [pathname]);
   return (
-    <div className="min-h-dvh pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-0">
+    <div className="min-h-dvh pb-[calc(8rem+env(safe-area-inset-bottom))] md:pb-0">
       <header className="sticky top-0 z-30 border-b border-black/5 bg-paper/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
-          <Link to="/" className="flex items-center gap-2 font-extrabold text-deep"><img src="/icon.svg" alt="" width="28" height="28" />Bộ 3 dinh dưỡng</Link>
+          <Link to="/" className="flex items-center gap-2 font-extrabold text-deep"><img src="/icon.svg" alt="" width="28" height="28" />{SITE_NAME}</Link>
           <nav className="ml-6 hidden gap-5 text-sm font-semibold md:flex">
             {tabs.map(([to, label]) => <NavLink key={to} to={to} end className={({ isActive }) => (isActive ? "text-leaf" : "text-soft hover:text-ink")}>{label}</NavLink>)}
           </nav>
@@ -34,7 +37,7 @@ export function Layout() {
       <Outlet />
 
       <footer className="mx-auto mt-16 max-w-6xl px-4 py-10 text-sm text-soft">
-        <p><b className="text-ink">Vì sao Duy Vo chia sẻ:</b> Duy Vo dùng bộ 3 thường xuyên nên nghiên cứu kỹ để chia sẻ với quý bà con cô bác. Bà con hãy tìm hiểu chi tiết và hỏi ý kiến bác sĩ khi cần trước khi quyết định mua dùng.</p>
+        <p><b className="text-ink">Vì sao Duy Vo chia sẻ:</b> {RELATIONSHIP_NOTE} Các bài viết do Duy Vo tổng hợp và nghiên cứu chuyên sâu từ các chuyên gia và tài liệu đáng tin cậy, có ghi nguồn để quý bà con tự kiểm tra. Bà con hãy tìm hiểu chi tiết và hỏi ý kiến bác sĩ khi cần trước khi quyết định mua dùng.</p>
         <p className="mt-3"><b className="text-ink">Miễn trừ trách nhiệm:</b> nội dung là chia sẻ kinh nghiệm cá nhân và tổng hợp từ tài liệu công khai, không phải lời khuyên y khoa, không cam kết hiệu quả. Sản phẩm là thực phẩm bổ sung, không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh.</p>
         <div className="mt-5 rounded-2xl bg-panel p-4">
           <p><b className="text-ink">Tư vấn tại Thực Dưỡng Phúc Thọ</b> (cửa hàng thực dưỡng đã đăng ký với Bộ Công Thương): <a className="font-semibold text-leaf underline" href={consultUrl("footer")} target="_blank" rel="noopener">thucduongphuctho.net</a></p>
@@ -45,7 +48,7 @@ export function Layout() {
 
       {/* Điện thoại: nút tư vấn trong tầm ngón cái + thanh điều hướng dưới */}
       <div className="fixed inset-x-0 bottom-0 z-40 md:hidden">
-        <div className="px-3 pb-2"><ConsultButton medium="sticky-mobile" className="w-full whitespace-nowrap !py-2.5 text-[15px] shadow-lg" /></div>
+        <div className={`pointer-events-none flex justify-end px-3 pb-2 transition-transform duration-200 ${down ? "translate-y-[calc(100%+4rem)]" : ""}`}><ConsultButton medium="sticky-mobile" className="pointer-events-auto whitespace-nowrap !px-4 !py-2.5 text-[15px] shadow-lg" /></div>
         <nav className="grid grid-cols-4 border-t border-black/10 bg-white pb-[env(safe-area-inset-bottom)]">
           {tabs.map(([to, label, d]) => (
             <NavLink key={to} to={to} end className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${isActive ? "text-leaf" : "text-soft"}`}>
