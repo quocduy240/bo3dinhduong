@@ -399,6 +399,25 @@ describe("HTTP routes: /diagrams/:file, /api/diagrams & /api/admin/diagrams", ()
     expect(healthJson.mermaidBinding).toBe(false);
   });
 
+  it("relaxes inline script & framing headers only on Vite dev / AI Studio preview while keeping production strict", async () => {
+    const prod = await app.request("https://bo3dinhduong.duyvo.win/trang-mau", {}, makeEnv());
+    expect(prod.headers.get("Content-Security-Policy")).toContain("script-src 'self';");
+    expect(prod.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
+    expect(prod.headers.get("X-Frame-Options")).toBe("DENY");
+
+    const preview = await app.request("https://ais-dev-demo.run.app/trang-mau", {}, makeEnv());
+    const previewCsp = preview.headers.get("Content-Security-Policy") ?? "";
+    expect(previewCsp).toContain("script-src 'self' 'unsafe-inline'");
+    expect(previewCsp).not.toContain("frame-ancestors 'none'");
+    expect(preview.headers.get("X-Frame-Options")).toBeNull();
+
+    const localVite = await app.request("http://127.0.0.1:3000/trang-mau", {}, makeEnv());
+    const localCsp = localVite.headers.get("Content-Security-Policy") ?? "";
+    expect(localCsp).toContain("script-src 'self' 'unsafe-inline'");
+    expect(localCsp).not.toContain("upgrade-insecure-requests");
+    expect(localVite.headers.get("X-Frame-Options")).toBeNull();
+  });
+
   it("provides all 5 canonical Bo3 core diagram presets with rough: true starter URLs", async () => {
     const { BO3_CORE_DIAGRAM_PRESETS, buildPresetEditorUrl } = await import("@shared/bo3DiagramPresets");
     expect(BO3_CORE_DIAGRAM_PRESETS.map((p) => p.slug)).toEqual([

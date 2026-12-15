@@ -6,7 +6,16 @@ export class ApiFailure extends Error {
 }
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, { ...init, headers: { Accept: "application/json", ...init?.headers } });
+  const signal =
+    init?.signal ??
+    (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+      ? AbortSignal.timeout(15_000)
+      : undefined);
+  const res = await fetch(`/api${path}`, {
+    ...init,
+    signal,
+    headers: { Accept: "application/json", ...init?.headers },
+  });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as ApiError | null;
     throw new ApiFailure(res.status, body?.error.message ?? "Không tải được dữ liệu");

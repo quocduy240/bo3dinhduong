@@ -12,6 +12,23 @@ import type {
   ProviderListResult,
 } from "../application/ports";
 
+const RPC_FAST_TIMEOUT_MS = 4000;
+const RPC_AI_TIMEOUT_MS = 15000;
+
+async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timeout after ${ms}ms`)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 /**
  * Adapter gọi Service Binding RPC sang Worker mermaidliveeditor (entrypoint MermaidService).
  * Khi chạy dev đơn lẻ không có dịch vụ đích, hạ cấp êm ái (available: false) thay vì làm sập Worker.
@@ -27,7 +44,11 @@ export class MermaidServiceAdapter implements DiagramProviderPort {
       return { available: false };
     }
     try {
-      const image = await this.svc.getDiagramImage(slug, format);
+      const image = await withTimeout(
+        this.svc.getDiagramImage(slug, format),
+        RPC_FAST_TIMEOUT_MS,
+        "getDiagramImage",
+      );
       return { available: true, image };
     } catch (err) {
       console.warn(
@@ -52,6 +73,7 @@ export class MermaidServiceAdapter implements DiagramProviderPort {
     try {
       const upstream = await fetch(`${MERMAID_EDITOR_BASE}/i/${encodeURIComponent(slug)}.og.png`, {
         headers: { Accept: "image/png" },
+        signal: AbortSignal.timeout(RPC_FAST_TIMEOUT_MS),
       });
       if (upstream.ok) {
         const bytes = await upstream.arrayBuffer();
@@ -79,7 +101,11 @@ export class MermaidServiceAdapter implements DiagramProviderPort {
       return { available: false };
     }
     try {
-      const fallback = await this.svc.getDiagramImage(slug, "png");
+      const fallback = await withTimeout(
+        this.svc.getDiagramImage(slug, "png"),
+        RPC_FAST_TIMEOUT_MS,
+        "getDiagramImageFallback",
+      );
       return { available: true, image: fallback };
     } catch {
       return { available: false };
@@ -91,7 +117,11 @@ export class MermaidServiceAdapter implements DiagramProviderPort {
       return { available: false, items: [] };
     }
     try {
-      const items = await this.svc.listDiagrams(projectKey);
+      const items = await withTimeout(
+        this.svc.listDiagrams(projectKey),
+        RPC_FAST_TIMEOUT_MS,
+        "listDiagrams",
+      );
       return { available: true, items: Array.isArray(items) ? items : [] };
     } catch (err) {
       console.warn(
@@ -119,7 +149,11 @@ export class MermaidServiceAdapter implements DiagramProviderPort {
       };
     }
     try {
-      const res = await this.svc.generateDiagram(request, callerId);
+      const res = await withTimeout(
+        this.svc.generateDiagram(request, callerId),
+        RPC_AI_TIMEOUT_MS,
+        "generateDiagram",
+      );
       const code = (res?.code ?? "").trim();
       if (!code) {
         return { available: true, ok: false, error: "AI chưa trả về mã sơ đồ hợp lệ, vui lòng thử lại." };
@@ -155,7 +189,11 @@ export class MermaidServiceAdapter implements DiagramProviderPort {
       };
     }
     try {
-      const res = await this.svc.repairDiagram(code, error, callerId);
+      const res = await withTimeout(
+        this.svc.repairDiagram(code, error, callerId),
+        RPC_AI_TIMEOUT_MS,
+        "repairDiagram",
+      );
       const fixed = (res?.code ?? "").trim();
       if (!fixed) {
         return { available: true, ok: false, error: "AI chưa sửa được mã sơ đồ, vui lòng thử chỉnh tay." };

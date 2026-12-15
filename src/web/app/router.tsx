@@ -18,15 +18,34 @@ const ReviewQueuePage = lazy(() => import("../features/admin/ReviewQueuePage").t
 const EmbedArticle = lazy(() => import("../features/articles/EmbedArticle").then((m) => ({ default: m.EmbedArticle })));
 const EmbedProduct = lazy(() => import("../features/embed/EmbedProduct").then((m) => ({ default: m.EmbedProduct })));
 
+function RouteError() {
+  return (
+    <div className="mx-auto max-w-xl px-4 py-16 text-center">
+      <h1 className="text-2xl font-extrabold text-deep">Không tải xong nội dung trang</h1>
+      <p className="mt-2 text-sm text-soft">
+        Kết nối vừa bị gián đoạn hoặc trang vừa được cập nhật phiên bản mới. Vui lòng tải lại để tiếp tục đọc.
+      </p>
+      <button
+        type="button"
+        onClick={() => location.reload()}
+        className="mt-5 rounded-full bg-deep px-5 py-2.5 text-sm font-bold text-white hover:bg-leaf"
+      >
+        Tải lại trang
+      </button>
+    </div>
+  );
+}
+
 const s = (el: ReactNode) => <Suspense fallback={<div className="p-6 text-soft">Đang tải…</div>}>{el}</Suspense>;
 
 export const router = createBrowserRouter([
-  { path: "/embed/bai-viet/:slug", element: s(<EmbedArticle />) },
-  { path: "/embed/san-pham/:key", element: s(<EmbedProduct />) },
-  { path: "/admin", element: s(<AdminPage />) },
-  { path: "/admin/hang-cho", element: s(<ReviewQueuePage />) },
+  { path: "/embed/bai-viet/:slug", element: s(<EmbedArticle />), errorElement: <RouteError /> },
+  { path: "/embed/san-pham/:key", element: s(<EmbedProduct />), errorElement: <RouteError /> },
+  { path: "/admin", element: s(<AdminPage />), errorElement: <RouteError /> },
+  { path: "/admin/hang-cho", element: s(<ReviewQueuePage />), errorElement: <RouteError /> },
   {
     element: <Layout />,
+    errorElement: <RouteError />,
     children: [
       { index: true, element: <HomePage /> },
       { path: "bai-viet/:slug", element: s(<ArticlePage />) },
