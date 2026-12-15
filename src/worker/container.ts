@@ -27,7 +27,12 @@ export function container(env: Env) {
     source: new PubmedSource(env.NCBI_API_KEY),
     health: new D1HealthRepository(env.DB),
     prober: new FetchLinkProber(),
-    diagrams: new MermaidServiceAdapter(env.MERMAID_SVC),
+    diagrams: new MermaidServiceAdapter(env.MERMAID_SVC, {
+      geminiApiKey: env.GEMINI_API_KEY,
+      geminiModel: env.GEMINI_MODEL,
+      ai: env.AI,
+      workersAiModel: env.WORKERS_AI_MODEL,
+    }),
     ai: new FallbackWriter([
       ...(env.GEMINI_API_KEY ? [new GeminiWriter(env.GEMINI_API_KEY, env.GEMINI_MODEL)] : []),
       ...(env.AI ? [new WorkersAiWriter(env.AI, env.WORKERS_AI_MODEL)] : []),

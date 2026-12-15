@@ -104,6 +104,7 @@ export async function generateArticleDiagram(
   return {
     code: res.code,
     editorUrl: buildMermaidEditorUrl(res.code),
+    ...(res.provider ? { provider: res.provider } : {}),
   };
 }
 
@@ -125,5 +126,6 @@ export async function repairArticleDiagram(
   return {
     code: res.code,
     editorUrl: buildMermaidEditorUrl(res.code),
+    ...(res.provider ? { provider: res.provider } : {}),
   };
 }

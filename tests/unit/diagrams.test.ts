@@ -438,4 +438,50 @@ describe("HTTP routes: /diagrams/:file, /api/diagrams & /api/admin/diagrams", ()
       expect(parsed.code).toContain(preset.starterMermaid.split("\n")[0]!);
     }
   });
+
+  it("generates and repairs Vietnamese Mermaid diagrams gracefully even when MERMAID_SVC is undefined", async () => {
+    const genRes = await app.request(
+      "/api/admin/diagrams/generate",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${TEST_ADMIN_TOKEN}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          sourceText: "Lịch dùng Bộ 3 xanh\nSau bữa sáng: uống ly xanh 350 ml và tảo\nSau bữa trưa: uống tảo lần hai với nước ấm",
+          kind: "flowchart",
+          direction: "TD",
+          detail: "compact",
+        }),
+      },
+      makeEnv(undefined),
+    );
+    expect(genRes.status).toBe(200);
+    const genBody = (await genRes.json()) as { code: string; editorUrl: string; provider?: string };
+    expect(genBody.code).toContain("flowchart TD");
+    expect(genBody.editorUrl.startsWith(`${MERMAID_EDITOR_BASE}/#base64:`)).toBe(true);
+    expect(genBody.provider).toBe("local_template");
+
+    const repRes = await app.request(
+      "/api/admin/diagrams/repair",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${TEST_ADMIN_TOKEN}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          code: "flowchart TD\n  A[Sáng] -> B[Trưa]",
+          error: "Đổi sang hướng ngang",
+        }),
+      },
+      makeEnv(undefined),
+    );
+    expect(repRes.status).toBe(200);
+    const repBody = (await repRes.json()) as { code: string; provider?: string };
+    expect(repBody.code).toContain("flowchart LR");
+    expect(repBody.code).toContain("A[Sáng] --> B[Trưa]");
+    expect(repBody.provider).toBe("local_template");
+  });
 });

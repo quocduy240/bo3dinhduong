@@ -1,4 +1,5 @@
 import type {
+  DiagramAiProvider,
   DiagramAssetFormat,
   RpcDiagramImageResult,
   RpcDiagramSummary,
@@ -14,7 +15,7 @@ export type ProviderListResult =
   | { available: false; items: [] };
 
 export type ProviderAiResult =
-  | { available: true; ok: true; code: string }
+  | { available: true; ok: true; code: string; provider?: DiagramAiProvider }
   | { available: true; ok: false; error: string }
   | { available: false; ok: false; error: string };
 

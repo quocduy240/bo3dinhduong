@@ -80,9 +80,12 @@ export interface AdminDiagramsResponse {
   serviceAvailable: boolean;
 }
 
+export type DiagramAiProvider = "mermaid_svc" | "gemini" | "workers_ai" | "local_template";
+
 export interface AdminGenerateDiagramResponse {
   code: string;
   editorUrl: string;
+  provider?: DiagramAiProvider;
 }
 
 function toUrlSafeBase64Utf8(input: string): string {

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { classifyEvidence, sampleSize } from "../../src/worker/modules/updates/domain/evidence";
 import { checkCompliance } from "../../src/worker/modules/updates/domain/compliance";
-import { parsePubmedXml } from "../../src/worker/modules/updates/infrastructure/pubmedSource";
-import { FallbackWriter } from "../../src/worker/modules/updates/infrastructure/aiWriters";
+import { extractPmid, parsePubmedXml } from "../../src/worker/modules/updates/infrastructure/pubmedSource";
+import { FallbackWriter, neutralizeComplianceText } from "../../src/worker/modules/updates/infrastructure/aiWriters";
 import { collectStudies } from "../../src/worker/modules/updates/application/collectStudies";
 import type { QueueItem, UpdateRepository, StudyCandidate } from "../../src/worker/modules/updates/application/ports";
 
@@ -23,6 +23,19 @@ describe("checkCompliance", () => {
   });
   it("cho qua văn bản trung tính", () => {
     expect(checkCompliance("Phân tích gộp 20 thử nghiệm cho thấy spirulina làm giảm nhẹ huyết áp tâm trương; cần thêm nghiên cứu.").ok).toBe(true);
+  });
+  it("trung tính hoá văn bản vi phạm đạt chuẩn tuân thủ", () => {
+    const cleaned = neutralizeComplianceText("Micro Ingredients giúp chữa bệnh tiểu đường 100% và thay thế thuốc.");
+    expect(checkCompliance(cleaned).ok).toBe(true);
+  });
+});
+
+describe("extractPmid", () => {
+  it("tách PMID từ số thuần, link PubMed và nhãn PMID", () => {
+    expect(extractPmid("40953712")).toBe("40953712");
+    expect(extractPmid("https://pubmed.ncbi.nlm.nih.gov/40953712/")).toBe("40953712");
+    expect(extractPmid("PMID: 38901234")).toBe("38901234");
+    expect(extractPmid("không hợp lệ")).toBeNull();
   });
 });
 
@@ -49,6 +62,20 @@ describe("FallbackWriter", () => {
     const w = new FallbackWriter([{ draft: async () => { throw new Error("429"); } }, { draft: async () => ok }]);
     expect(await w.draft({} as StudyCandidate, [])).toEqual(ok);
   });
+
+  it("rewrite tự hạ cấp về bộ trung tính hoá khi không có AI ngoài", async () => {
+    const w = new FallbackWriter([]);
+    const r = await w.rewrite({
+      title: "Test",
+      year: 2026,
+      venue: "Nutrients",
+      summaryVi: "Spirulina giúp điều trị bệnh và cam kết hiệu quả 100%.",
+      updateParagraphVi: "Organic Greens thay thế thuốc cho người lớn tuổi.",
+      flags: ['Từ ngữ không được dùng: "dieu tri"'],
+    });
+    expect(r.usedAi).toBe(false);
+    expect(checkCompliance(r.summaryVi, r.updateParagraphVi).ok).toBe(true);
+  });
 });
 
 describe("collectStudies", () => {
@@ -69,5 +96,18 @@ describe("collectStudies", () => {
     expect(queued[0]).toMatchObject({ externalId: "222", level: "trung-binh", relatedArticleSlug: "spirulina-chlorella" });
     expect(queued[0]!.flags.length).toBeGreaterThan(0);
     expect(repo.approve).not.toHaveBeenCalled();
+  });
+
+  it("chỉ quét đúng chủ đề khi có tham số topic", async () => {
+    const search = vi.fn(async (_query: string, _days: number, _max: number) => []);
+    const repo = {
+      articleSlugs: async () => ["co-lua-mi-non"],
+      knownIds: async () => new Set<string>(),
+      enqueue: vi.fn(),
+    } as unknown as UpdateRepository;
+    await collectStudies({ source: { search }, ai: { draft: vi.fn() }, repo }, { topic: "co", days: 60 });
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(search.mock.calls[0]?.[0]).toContain("wheatgrass");
+    expect(search.mock.calls[0]?.[1]).toBe(60);
   });
 });
