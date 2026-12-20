@@ -70,6 +70,13 @@ function makeTestEnv(options?: { r2Etag?: string; r2BodyCancel?: () => void }) {
     ADMIN_TOKEN: "a".repeat(40),
     ADMIN_EMAILS: "admin@bo3.test",
     YT_CHANNEL_ID: "REPLACE",
+    YT_AUTO_PUBLISH: "false",
+    YT_KEYWORDS_TAO: "tảo",
+    YT_KEYWORDS_CO: "cỏ lúa mì",
+    YT_KEYWORDS_GREENS: "siêu thực phẩm",
+    YT_BLOCK_NEAR_PRODUCT: "bệnh",
+    GEMINI_MODEL: "gemini-2.5-flash",
+    WORKERS_AI_MODEL: "@cf/meta/llama-3.1-8b-instruct",
   };
 
   return { env, kvStore, dbQueries };
