@@ -5,6 +5,7 @@
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  "placement": { "mode": "smart" },
   "observability": { "enabled": true },
   "assets": {
     "binding": "ASSETS",

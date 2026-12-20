@@ -19,6 +19,9 @@ export default defineConfig({
             manualChunks(id) {
               if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "react";
               if (id.includes("node_modules/react-router")) return "router";
+              if (/node_modules\/(@tiptap|prosemirror-|orderedmap|rope-sequence|w3c-keyname|linkifyjs)\//.test(id)) {
+                return "admin-editor";
+              }
             },
           },
         },

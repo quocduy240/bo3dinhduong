@@ -88,6 +88,7 @@ async function invalidatePublishedCaches(cache: KVNamespace) {
     invalidatePrefix(cache, "refs:"),
     cache.delete("seo:sitemap"),
     cache.delete("seo:pillars"),
+    cache.delete("search:corpus:v1"),
   ]);
 }
 

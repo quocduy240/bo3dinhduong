@@ -6,6 +6,7 @@ import { consultUrl } from "../shared/ui/config";
 import { SearchDialog } from "../features/search/SearchDialog";
 import { RELATIONSHIP_NOTE, SITE_NAME } from "@shared/brand";
 import { useScrollDirection } from "../shared/hooks/useScrollDirection";
+import { preloadRoute } from "./router";
 
 const tabs = [
   ["/", "Trang chủ", "M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"],
@@ -35,13 +36,32 @@ export function Layout() {
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
           <Link to="/" className="flex min-w-0 items-center gap-2 font-extrabold text-deep"><img src="/icon.svg" alt="" width="28" height="28" /><span className="truncate">{SITE_NAME}</span></Link>
           <nav className="ml-6 hidden gap-5 text-sm font-semibold md:flex">
-            {tabs.map(([to, label]) => <NavLink key={to} to={to} end className={({ isActive }) => (`whitespace-nowrap shrink-0 ${isActive ? "text-leaf" : "text-soft hover:text-ink"}`)}>{label}</NavLink>)}
-            <NavLink to="/so-do" end className={({ isActive }) => (`whitespace-nowrap shrink-0 ${isActive ? "text-leaf" : "text-soft hover:text-ink"}`)}>Sơ đồ</NavLink>
+            {tabs.map(([to, label]) => (
+              <NavLink
+                key={to}
+                to={to}
+                end
+                onMouseEnter={() => preloadRoute(to)}
+                onFocus={() => preloadRoute(to)}
+                className={({ isActive }) => (`whitespace-nowrap shrink-0 ${isActive ? "text-leaf" : "text-soft hover:text-ink"}`)}
+              >
+                {label}
+              </NavLink>
+            ))}
+            <NavLink
+              to="/so-do"
+              end
+              onMouseEnter={() => preloadRoute("/so-do")}
+              onFocus={() => preloadRoute("/so-do")}
+              className={({ isActive }) => (`whitespace-nowrap shrink-0 ${isActive ? "text-leaf" : "text-soft hover:text-ink"}`)}
+            >
+              Sơ đồ
+            </NavLink>
           </nav>
           <button onClick={() => setSearch(true)} className="ml-auto rounded-full p-2 text-soft hover:bg-black/5" aria-label="Tìm kiếm">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
           </button>
-          <Link to="/tai-tro" className="rounded-full p-2 text-[#c2410c] hover:bg-black/5 md:flex md:items-center md:gap-1 md:px-3 md:text-sm md:font-bold" aria-label="Tài trợ Duy Vo">
+          <Link to="/tai-tro" onMouseEnter={() => preloadRoute("/tai-tro")} onFocus={() => preloadRoute("/tai-tro")} className="rounded-full p-2 text-[#c2410c] hover:bg-black/5 md:flex md:items-center md:gap-1 md:px-3 md:text-sm md:font-bold" aria-label="Tài trợ Duy Vo">
             <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2 0 3.5 1.1 4.3 2.6.8-1.5 2.3-2.6 4.3-2.6 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z" /></svg>
             <span className="hidden md:inline">Tài trợ</span>
           </Link>
@@ -60,12 +80,12 @@ export function Layout() {
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
           <span className="sig text-lg">Duy Vo</span>
-          <Link to="/lap-lich" className="font-semibold text-leaf underline">Lập lịch Bộ 3 (60s)</Link>
-          <Link to="/so-do" className="font-semibold text-leaf underline">Kho sơ đồ &amp; Infographic</Link>
-          <Link to="/giao-luu" className="font-semibold text-leaf underline">Giao lưu với Duy Vo</Link>
-          <Link to="/tai-tro" className="font-semibold text-[#c2410c] underline">Tài trợ Duy Vo</Link>
+          <Link to="/lap-lich" onMouseEnter={() => preloadRoute("/lap-lich")} onFocus={() => preloadRoute("/lap-lich")} className="font-semibold text-leaf underline">Lập lịch Bộ 3 (60s)</Link>
+          <Link to="/so-do" onMouseEnter={() => preloadRoute("/so-do")} onFocus={() => preloadRoute("/so-do")} className="font-semibold text-leaf underline">Kho sơ đồ &amp; Infographic</Link>
+          <Link to="/giao-luu" onMouseEnter={() => preloadRoute("/giao-luu")} onFocus={() => preloadRoute("/giao-luu")} className="font-semibold text-leaf underline">Giao lưu với Duy Vo</Link>
+          <Link to="/tai-tro" onMouseEnter={() => preloadRoute("/tai-tro")} onFocus={() => preloadRoute("/tai-tro")} className="font-semibold text-[#c2410c] underline">Tài trợ Duy Vo</Link>
         </div>
-        <p className="mt-3">Trang thông tin độc lập, không phải trang chính thức của Micro Ingredients, Purely Inspired hay NOW Foods. <Link to="/cach-bien-soan" className="font-semibold text-leaf underline">Cách Duy Vo biên soạn</Link></p>
+        <p className="mt-3">Trang thông tin độc lập, không phải trang chính thức của Micro Ingredients, Purely Inspired hay NOW Foods. <Link to="/cach-bien-soan" onMouseEnter={() => preloadRoute("/cach-bien-soan")} onFocus={() => preloadRoute("/cach-bien-soan")} className="font-semibold text-leaf underline">Cách Duy Vo biên soạn</Link></p>
       </footer>
 
       {/* Điện thoại: nút tư vấn trong tầm ngón cái + thanh điều hướng dưới */}
@@ -73,7 +93,13 @@ export function Layout() {
         <div className={`pointer-events-none flex justify-end px-3 pb-2 transition-transform duration-200 ${down ? "translate-y-[calc(100%+4rem)]" : ""}`}><ConsultButton medium="sticky-mobile" className="pointer-events-auto whitespace-nowrap !px-4 !py-2.5 text-[15px] shadow-lg" /></div>
         <nav className="grid grid-cols-4 border-t border-black/10 bg-white pb-[env(safe-area-inset-bottom)]">
           {tabs.map(([to, label, d]) => (
-            <NavLink key={to} to={to} end className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${isActive ? "text-leaf" : "text-soft"}`}>
+            <NavLink
+              key={to}
+              to={to}
+              end
+              onTouchStart={() => preloadRoute(to)}
+              className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${isActive ? "text-leaf" : "text-soft"}`}
+            >
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d={d} /></svg>{label}
             </NavLink>
           ))}

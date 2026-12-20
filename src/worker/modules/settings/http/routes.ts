@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { AppBindings } from "../../../core/env";
 import { AppError } from "../../../core/errors";
 import { accessEmail, requireAdmin } from "../../../core/http/auth";
-import { cached, invalidatePrefix } from "../../../core/http/cache";
+import { cached, cachedJson, invalidatePrefix, withEdgeCache } from "../../../core/http/cache";
 import { rateLimit } from "../../../core/http/rateLimit";
 import { D1SettingsRepository } from "../infrastructure/d1SettingsRepository";
 import { getPublicSettings, getSettings, updateSettings } from "../application/useCases";
@@ -50,7 +50,12 @@ const repo = (env: AppBindings["Bindings"]) => new D1SettingsRepository(env.DB);
 
 /** Công khai: dấu ấn, tài trợ, lời giới thiệu giao lưu. Không bao giờ có Zalo/email của Duy Vo. */
 export const settingsRoutes = new Hono<AppBindings>()
-  .get("/", async (c) => c.json(await cached(c.env.CACHE, "settings:public", 300, () => getPublicSettings(repo(c.env)))));
+  .get("/", async (c) =>
+    withEdgeCache(c, { cacheControl: "public, max-age=120, s-maxage=300, stale-while-revalidate=1800" }, async () => {
+      const data = await cached(c.env.CACHE, "settings:public", 300, () => getPublicSettings(repo(c.env)), c);
+      return cachedJson(c, data, { maxAge: 120, sMaxAge: 300, swr: 1800 });
+    }),
+  );
 
 export const adminSettingsRoutes = new Hono<AppBindings>()
   .use("*", rateLimit(60, "admin"), requireAdmin)

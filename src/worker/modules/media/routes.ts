@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { LIBRARY_MEDIA_KEY_SET } from "@shared/libraryMedia";
 import type { AppBindings } from "../../core/env";
+import { etagHit } from "../../core/http/cache";
 import { acceptsWebp, buildMediaCacheKey, parseMediaKey, webpSiblingKey } from "./negotiation";
 
 const ASSET_CACHE_CONTROL = "public, max-age=2592000, stale-while-revalidate=86400";
@@ -14,7 +15,7 @@ function isImageResponse(res: Response, expectedPrefix: string): boolean {
 
 /**
  * Ảnh lưu trên R2 hoặc static assets (public/img), phục vụ qua Worker kèm Edge Cache.
- * - Ưu tiên đọc trực tiếp từ R2 (MEDIA).
+ * - Ưu tiên đọc trực tiếp từ R2 (MEDIA) kèm 304 Not Modified theo ETag.
  * - Ảnh minh hoạ Thư viện (img/library/*.webp) tự động lưu bản sao vào R2 ở lần tải đầu tiên.
  * - Tự động trả bản .webp nhẹ hơn khi trình duyệt gửi Accept: image/webp (giữ nguyên URL .jpg cho SEO/Zalo/D1).
  */
@@ -30,7 +31,13 @@ export const mediaRoutes = new Hono<AppBindings>().get("/*", async (c) => {
   const cacheKey = buildMediaCacheKey(c.req.url, wantWebp);
   if (cache) {
     const hit = await cache.match(cacheKey);
-    if (hit) return hit;
+    if (hit) {
+      const hitEtag = hit.headers.get("ETag");
+      if (hitEtag && etagHit(c.req.header("If-None-Match"), hitEtag)) {
+        return new Response(null, { status: 304, headers: hit.headers });
+      }
+      return hit;
+    }
   }
 
   const runBackground = (task: Promise<unknown>) => {
@@ -56,6 +63,10 @@ export const mediaRoutes = new Hono<AppBindings>().get("/*", async (c) => {
     headers.set("Cache-Control", R2_CACHE_CONTROL);
     headers.set("X-Content-Type-Options", "nosniff");
     if (canNegotiate) headers.set("Vary", "Accept");
+    if (obj.httpEtag && etagHit(c.req.header("If-None-Match"), obj.httpEtag)) {
+      runBackground(Promise.resolve(obj.body?.cancel?.()));
+      return new Response(null, { status: 304, headers });
+    }
     const res = new Response(obj.body, { headers });
     cachePut(res);
     return res;

@@ -4,9 +4,13 @@ import type { Context } from "hono";
 import type { AppBindings } from "../../../core/env";
 import { container } from "../../../container";
 import { getArticle } from "../../articles/application/useCases";
-import { cached } from "../../../core/http/cache";
+import { cached, withEdgeCache } from "../../../core/http/cache";
 import { FAQ } from "../../../../shared/faq";
 import { expandDiagramShortcodes } from "@shared/diagramShortcode";
+
+const SSR_CACHE_CONTROL = "public, max-age=60, s-maxage=300, stale-while-revalidate=3600";
+const FONT_EARLY_HINTS =
+  "</fonts/bvp-400-vietnamese.woff2>; rel=preload; as=font; type=\"font/woff2\"; crossorigin, </fonts/bvp-700-vietnamese.woff2>; rel=preload; as=font; type=\"font/woff2\"; crossorigin";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const jsonLdTag = (obj: unknown) =>
@@ -105,34 +109,39 @@ export function buildVideoListJsonLd(
  * vào index.html. Google và Zalo/Facebook đọc được ngay, người dùng thấy chữ trước khi JS tải xong.
  */
 export async function prerenderArticle(c: Context<AppBindings>) {
-  const slug = c.req.param("slug") ?? "";
-  const shell = await c.env.ASSETS.fetch(new Request(new URL("/index.html", c.req.url)));
-  let a;
-  try {
-    const { articles, videoQuery } = container(c.env);
-    a = await cached(c.env.CACHE, `articles:one:${slug}`, 300, () => getArticle(articles, videoQuery, slug));
-  } catch {
-    return new Response(shell.body, { status: 404, headers: shell.headers });
-  }
-  const url = `${c.env.SITE_URL}/bai-viet/${a.slug}`;
-  const image = a.coverUrl ? new URL(a.coverUrl, c.env.SITE_URL).toString() : `${c.env.SITE_URL}/media/img/bo3-thuc-te.jpg`;
-  const schemas = buildArticleJsonLd(c.env.SITE_URL, a);
-  const ogDims = image.endsWith(".og.png")
-    ? `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">`
-    : "";
-  const head = `<meta name="description" content="${esc(a.excerpt)}"><link rel="canonical" href="${url}">
+  return withEdgeCache(c, { cacheControl: SSR_CACHE_CONTROL, suffix: "ssr" }, async () => {
+    const slug = c.req.param("slug") ?? "";
+    const shell = await c.env.ASSETS.fetch(new Request(new URL("/index.html", c.req.url)));
+    let a;
+    try {
+      const { articles, videoQuery } = container(c.env);
+      a = await cached(c.env.CACHE, `articles:one:${slug}`, 300, () => getArticle(articles, videoQuery, slug), c);
+    } catch {
+      return new Response(shell.body, { status: 404, headers: shell.headers });
+    }
+    const url = `${c.env.SITE_URL}/bai-viet/${a.slug}`;
+    const image = a.coverUrl ? new URL(a.coverUrl, c.env.SITE_URL).toString() : `${c.env.SITE_URL}/media/img/bo3-thuc-te.jpg`;
+    const schemas = buildArticleJsonLd(c.env.SITE_URL, a);
+    const ogDims = image.endsWith(".og.png")
+      ? `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">`
+      : "";
+    const head = `<meta name="description" content="${esc(a.excerpt)}"><link rel="canonical" href="${url}">
 <meta property="og:type" content="article"><meta property="og:title" content="${esc(a.title)}">
 <meta property="og:description" content="${esc(a.excerpt)}"><meta property="og:image" content="${image}">${ogDims}<meta property="og:url" content="${url}">
 <meta name="twitter:card" content="summary_large_image">
 ${schemas.map(jsonLdTag).join("")}`;
-  return new HTMLRewriter()
-    .on('meta[name="description"]', { element: (el) => { el.remove(); } })
-    .on("title", { element: (el) => { el.setInnerContent(`${a.title} | ${SITE_NAME}`); } })
-    .on("head", { element: (el) => { el.append(head, { html: true }); } })
-    .on("div#root", { element: (el) => {
-      el.setInnerContent(`<main class="ssr-article prose-bo3"><h1>${esc(a.title)}</h1>${expandDiagramShortcodes(a.contentHtml)}</main>`, { html: true });
-    } })
-    .transform(shell);
+    const transformed = new HTMLRewriter()
+      .on('meta[name="description"]', { element: (el) => { el.remove(); } })
+      .on("title", { element: (el) => { el.setInnerContent(`${a.title} | ${SITE_NAME}`); } })
+      .on("head", { element: (el) => { el.append(head, { html: true }); } })
+      .on("div#root", { element: (el) => {
+        el.setInnerContent(`<main class="ssr-article prose-bo3"><h1>${esc(a.title)}</h1>${expandDiagramShortcodes(a.contentHtml)}</main>`, { html: true });
+      } })
+      .transform(shell);
+    const out = new Response(transformed.body, transformed);
+    out.headers.set("Link", FONT_EARLY_HINTS);
+    return out;
+  });
 }
 
 type StaticPage = { title: string; description: string; h1: string; intro: string; type: "WebSite" | "CollectionPage" | "WebPage" };
@@ -205,54 +214,81 @@ export const STATIC_PAGES: Record<string, StaticPage> = {
 };
 
 export async function prerenderStatic(c: Context<AppBindings>) {
-  const path = new URL(c.req.url).pathname.replace(/\/$/, "") || "/";
-  const page = STATIC_PAGES[path];
-  const shell = await c.env.ASSETS.fetch(new Request(new URL("/index.html", c.req.url)));
-  if (!page) return shell;
-  const url = `${c.env.SITE_URL}${path === "/" ? "/" : path}`;
-  const image = `${c.env.SITE_URL}/media/img/bo3-thuc-te.jpg`;
-  let pillars: { slug: string; title: string; excerpt: string }[] = [];
-  try {
-    pillars = await cached(c.env.CACHE, "seo:pillars", 3600, async () => (await c.env.DB
-      .prepare("SELECT slug, title, excerpt FROM articles WHERE status='published' AND is_pillar=1 ORDER BY updated_at DESC LIMIT 12")
-      .all<{ slug: string; title: string; excerpt: string }>()).results);
-  } catch { /* D1 lỗi vẫn trả trang, chỉ thiếu danh sách bài */ }
-
-  let videoSchemaTag = "";
-  if (path === "/video") {
+  return withEdgeCache(c, { cacheControl: SSR_CACHE_CONTROL, suffix: "ssr" }, async () => {
+    const path = new URL(c.req.url).pathname.replace(/\/$/, "") || "/";
+    const page = STATIC_PAGES[path];
+    const shell = await c.env.ASSETS.fetch(new Request(new URL("/index.html", c.req.url)));
+    if (!page) return shell;
+    const url = `${c.env.SITE_URL}${path === "/" ? "/" : path}`;
+    const image = `${c.env.SITE_URL}/media/img/bo3-thuc-te.jpg`;
+    let pillars: { slug: string; title: string; excerpt: string }[] = [];
     try {
-      const vids = await cached(c.env.CACHE, "seo:videos", 3600, async () =>
-        (await c.env.DB
-          .prepare("SELECT youtube_id as youtubeId, title, published_at as publishedAt FROM videos WHERE status='published' ORDER BY pinned DESC, published_at DESC LIMIT 20")
-          .all<{ youtubeId: string; title: string; publishedAt: string }>()).results);
-      if (vids.length > 0) {
-        videoSchemaTag = jsonLdTag(buildVideoListJsonLd(c.env.SITE_URL, vids));
-      }
-    } catch { /* D1 lỗi vẫn trả trang */ }
-  }
+      pillars = await cached(
+        c.env.CACHE,
+        "seo:pillars",
+        3600,
+        async () =>
+          (
+            await c.env.DB.prepare(
+              "SELECT slug, title, excerpt FROM articles WHERE status='published' AND is_pillar=1 ORDER BY updated_at DESC LIMIT 12",
+            ).all<{ slug: string; title: string; excerpt: string }>()
+          ).results,
+        c,
+      );
+    } catch { /* D1 lỗi vẫn trả trang, chỉ thiếu danh sách bài */ }
 
-  const site = { "@type": "Organization", name: SITE_NAME, url: c.env.SITE_URL };
-  const ld = page.type === "WebSite"
-    ? { "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url, inLanguage: "vi", description: page.description,
-        publisher: site, author: { "@type": "Person", name: "Duy Vo", url: "https://www.youtube.com/@quocduy2401" } }
-    : { "@context": "https://schema.org", "@type": page.type, name: page.h1, url, inLanguage: "vi", description: page.description, isPartOf: site };
-  const faqSchemaTag = path === "/" ? jsonLdTag({
-    "@context": "https://schema.org", "@type": "FAQPage",
-    mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
-  }) : "";
-  const head = `<meta name="description" content="${esc(page.description)}"><link rel="canonical" href="${url}">${path === "/" ? `<link rel="preload" as="image" href="/media/img/bo3-thuc-te.jpg" fetchpriority="high">` : ""}
+    let videoSchemaTag = "";
+    if (path === "/video") {
+      try {
+        const vids = await cached(
+          c.env.CACHE,
+          "seo:videos",
+          3600,
+          async () =>
+            (
+              await c.env.DB.prepare(
+                "SELECT youtube_id as youtubeId, title, published_at as publishedAt FROM videos WHERE status='published' ORDER BY pinned DESC, published_at DESC LIMIT 20",
+              ).all<{ youtubeId: string; title: string; publishedAt: string }>()
+            ).results,
+          c,
+        );
+        if (vids.length > 0) {
+          videoSchemaTag = jsonLdTag(buildVideoListJsonLd(c.env.SITE_URL, vids));
+        }
+      } catch { /* D1 lỗi vẫn trả trang */ }
+    }
+
+    const site = { "@type": "Organization", name: SITE_NAME, url: c.env.SITE_URL };
+    const ld = page.type === "WebSite"
+      ? { "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url, inLanguage: "vi", description: page.description,
+          publisher: site, author: { "@type": "Person", name: "Duy Vo", url: "https://www.youtube.com/@quocduy2401" } }
+      : { "@context": "https://schema.org", "@type": page.type, name: page.h1, url, inLanguage: "vi", description: page.description, isPartOf: site };
+    const faqSchemaTag = path === "/" ? jsonLdTag({
+      "@context": "https://schema.org", "@type": "FAQPage",
+      mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+    }) : "";
+    const head = `<meta name="description" content="${esc(page.description)}"><link rel="canonical" href="${url}">${path === "/" ? `<link rel="preload" as="image" href="/media/img/bo3-thuc-te.jpg" fetchpriority="high">` : ""}
 <meta property="og:type" content="website"><meta property="og:site_name" content="${SITE_NAME}"><meta property="og:locale" content="vi_VN">
 <meta property="og:title" content="${esc(page.title)}"><meta property="og:description" content="${esc(page.description)}">
 <meta property="og:image" content="${image}"><meta property="og:url" content="${url}"><meta name="twitter:card" content="summary_large_image">
 ${jsonLdTag(ld)}${faqSchemaTag}${videoSchemaTag}`;
-  const list = pillars.length
-    ? `<ul>${pillars.map((p) => `<li><a href="/bai-viet/${esc(p.slug)}">${esc(p.title)}</a>: ${esc(p.excerpt)}</li>`).join("")}</ul>` : "";
-  const faq = path === "/" ? `<h2>Hỏi đáp nhanh</h2>${FAQ.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join("")}` : "";
-  const body = `<main class="ssr-article prose-bo3"><h1>${esc(page.h1)}</h1><p>${esc(page.intro)}</p>${list}${faq}</main>`;
-  return new HTMLRewriter()
-    .on('meta[name="description"]', { element: (el) => { el.remove(); } })
-    .on("title", { element: (el) => { el.setInnerContent(page.title); } })
-    .on("head", { element: (el) => { el.append(head, { html: true }); } })
-    .on("div#root", { element: (el) => { el.setInnerContent(body, { html: true }); } })
-    .transform(shell);
+    const list = pillars.length
+      ? `<ul>${pillars.map((p) => `<li><a href="/bai-viet/${esc(p.slug)}">${esc(p.title)}</a>: ${esc(p.excerpt)}</li>`).join("")}</ul>` : "";
+    const faq = path === "/" ? `<h2>Hỏi đáp nhanh</h2>${FAQ.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join("")}` : "";
+    const body = `<main class="ssr-article prose-bo3"><h1>${esc(page.h1)}</h1><p>${esc(page.intro)}</p>${list}${faq}</main>`;
+    const transformed = new HTMLRewriter()
+      .on('meta[name="description"]', { element: (el) => { el.remove(); } })
+      .on("title", { element: (el) => { el.setInnerContent(page.title); } })
+      .on("head", { element: (el) => { el.append(head, { html: true }); } })
+      .on("div#root", { element: (el) => { el.setInnerContent(body, { html: true }); } })
+      .transform(shell);
+    const out = new Response(transformed.body, transformed);
+    out.headers.set(
+      "Link",
+      path === "/"
+        ? `${FONT_EARLY_HINTS}, </media/img/bo3-thuc-te.jpg>; rel=preload; as=image`
+        : FONT_EARLY_HINTS,
+    );
+    return out;
+  });
 }

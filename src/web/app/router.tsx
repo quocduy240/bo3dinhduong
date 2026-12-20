@@ -2,21 +2,71 @@ import { createBrowserRouter } from "react-router";
 import { lazy, Suspense, type ReactNode } from "react";
 import { Layout } from "./Layout";
 import { HomePage } from "../features/home/HomePage";
+import { prefetchApi } from "../shared/hooks/useApi";
+
+const loadArticle = () => import("../features/articles/ArticlePage");
+const loadKnowledge = () => import("../features/knowledge/KnowledgePage");
+const loadLibrary = () => import("../features/library/LibraryPage");
+const loadEditorial = () => import("../features/editorial/EditorialPage");
+const loadVideos = () => import("../features/videos/VideosPage");
+const loadDiagrams = () => import("../features/diagrams/DiagramsGalleryPage");
+const loadPlanner = () => import("../features/planner/ProtocolPlannerPage");
+const loadSponsor = () => import("../features/duyvo/SponsorPage");
+const loadMeet = () => import("../features/duyvo/MeetPage");
 
 // Tách mã theo trang: trang chủ tải ngay, các trang khác tải khi cần
-const ArticlePage = lazy(() => import("../features/articles/ArticlePage").then((m) => ({ default: m.ArticlePage })));
-const KnowledgePage = lazy(() => import("../features/knowledge/KnowledgePage").then((m) => ({ default: m.KnowledgePage })));
-const LibraryPage = lazy(() => import("../features/library/LibraryPage").then((m) => ({ default: m.LibraryPage })));
-const EditorialPage = lazy(() => import("../features/editorial/EditorialPage").then((m) => ({ default: m.EditorialPage })));
-const VideosPage = lazy(() => import("../features/videos/VideosPage").then((m) => ({ default: m.VideosPage })));
-const DiagramsGalleryPage = lazy(() => import("../features/diagrams/DiagramsGalleryPage").then((m) => ({ default: m.DiagramsGalleryPage })));
-const ProtocolPlannerPage = lazy(() => import("../features/planner/ProtocolPlannerPage").then((m) => ({ default: m.ProtocolPlannerPage })));
-const SponsorPage = lazy(() => import("../features/duyvo/SponsorPage").then((m) => ({ default: m.SponsorPage })));
-const MeetPage = lazy(() => import("../features/duyvo/MeetPage").then((m) => ({ default: m.MeetPage })));
+const ArticlePage = lazy(() => loadArticle().then((m) => ({ default: m.ArticlePage })));
+const KnowledgePage = lazy(() => loadKnowledge().then((m) => ({ default: m.KnowledgePage })));
+const LibraryPage = lazy(() => loadLibrary().then((m) => ({ default: m.LibraryPage })));
+const EditorialPage = lazy(() => loadEditorial().then((m) => ({ default: m.EditorialPage })));
+const VideosPage = lazy(() => loadVideos().then((m) => ({ default: m.VideosPage })));
+const DiagramsGalleryPage = lazy(() => loadDiagrams().then((m) => ({ default: m.DiagramsGalleryPage })));
+const ProtocolPlannerPage = lazy(() => loadPlanner().then((m) => ({ default: m.ProtocolPlannerPage })));
+const SponsorPage = lazy(() => loadSponsor().then((m) => ({ default: m.SponsorPage })));
+const MeetPage = lazy(() => loadMeet().then((m) => ({ default: m.MeetPage })));
 const AdminPage = lazy(() => import("../features/admin/AdminPage").then((m) => ({ default: m.AdminPage })));
 const ReviewQueuePage = lazy(() => import("../features/admin/ReviewQueuePage").then((m) => ({ default: m.ReviewQueuePage })));
 const EmbedArticle = lazy(() => import("../features/articles/EmbedArticle").then((m) => ({ default: m.EmbedArticle })));
 const EmbedProduct = lazy(() => import("../features/embed/EmbedProduct").then((m) => ({ default: m.EmbedProduct })));
+
+const preloadedChunks = new Set<string>();
+
+/** Tải sẵn JS chunk + dữ liệu API chính của trang khi người dùng di chuột hoặc chạm tab. */
+export function preloadRoute(path: string) {
+  const clean = path.split("?")[0] ?? path;
+  const runChunk = (key: string, loader: () => Promise<unknown>) => {
+    if (preloadedChunks.has(key)) return;
+    preloadedChunks.add(key);
+    void loader().catch(() => { preloadedChunks.delete(key); });
+  };
+
+  if (clean === "/kien-thuc") {
+    runChunk(clean, loadKnowledge);
+    prefetchApi("/articles?limit=50");
+    prefetchApi("/glossary");
+    prefetchApi("/references");
+  } else if (clean === "/video") {
+    runChunk(clean, loadVideos);
+    prefetchApi("/videos/latest?limit=24");
+  } else if (clean === "/thu-vien-tai-lieu") {
+    runChunk(clean, loadLibrary);
+    prefetchApi("/references");
+  } else if (clean === "/so-do") {
+    runChunk(clean, loadDiagrams);
+  } else if (clean === "/lap-lich") {
+    runChunk(clean, loadPlanner);
+  } else if (clean === "/cach-bien-soan") {
+    runChunk(clean, loadEditorial);
+  } else if (clean === "/tai-tro") {
+    runChunk(clean, loadSponsor);
+  } else if (clean === "/giao-luu") {
+    runChunk(clean, loadMeet);
+  } else if (clean.startsWith("/bai-viet/")) {
+    runChunk("/bai-viet", loadArticle);
+    const slug = clean.slice("/bai-viet/".length);
+    if (slug) prefetchApi(`/articles/${slug}`);
+  }
+}
 
 function RouteError() {
   return (

@@ -4,7 +4,7 @@ import { TOPICS, type Topic } from "@shared/contracts";
 import { slugify } from "@shared/text";
 import type { AppBindings } from "../../../core/env";
 import { AppError } from "../../../core/errors";
-import { cached, invalidatePrefix } from "../../../core/http/cache";
+import { cached, cachedJson, invalidatePrefix, withEdgeCache } from "../../../core/http/cache";
 import { requireAdmin } from "../../../core/http/auth";
 import { rateLimit } from "../../../core/http/rateLimit";
 import { getArticle, listAllArticlesForAdmin, listArticles } from "../application/useCases";
@@ -39,14 +39,20 @@ export const articleRoutes = new Hono<AppBindings>()
     const q = z.object({ topic: topicSchema.optional(), limit: z.coerce.number().optional(), cursor: z.string().optional() })
       .safeParse(c.req.query());
     if (!q.success) throw new AppError("VALIDATION", "Tham số không hợp lệ");
-    const { articles } = container(c.env);
-    const key = `articles:list:${q.data.topic ?? "all"}:${q.data.limit ?? 12}:${q.data.cursor ?? ""}`;
-    return c.json(await cached(c.env.CACHE, key, 300, () => listArticles(articles, q.data)));
+    return withEdgeCache(c, { cacheControl: "public, max-age=120, s-maxage=300, stale-while-revalidate=1800" }, async () => {
+      const { articles } = container(c.env);
+      const key = `articles:list:${q.data.topic ?? "all"}:${q.data.limit ?? 12}:${q.data.cursor ?? ""}`;
+      const data = await cached(c.env.CACHE, key, 300, () => listArticles(articles, q.data), c);
+      return cachedJson(c, data, { maxAge: 120, sMaxAge: 300, swr: 1800 });
+    });
   })
   .get("/:slug", async (c) => {
     const slug = c.req.param("slug");
-    const { articles, videoQuery } = container(c.env);
-    return c.json(await cached(c.env.CACHE, `articles:one:${slug}`, 300, () => getArticle(articles, videoQuery, slug)));
+    return withEdgeCache(c, { cacheControl: "public, max-age=120, s-maxage=300, stale-while-revalidate=1800" }, async () => {
+      const { articles, videoQuery } = container(c.env);
+      const data = await cached(c.env.CACHE, `articles:one:${slug}`, 300, () => getArticle(articles, videoQuery, slug), c);
+      return cachedJson(c, data, { maxAge: 120, sMaxAge: 300, swr: 1800 });
+    });
   })
   .put("/", rateLimit(30, "admin"), requireAdmin, async (c) => {
     const body = upsertSchema.safeParse(await c.req.json().catch(() => null));
@@ -55,7 +61,12 @@ export const articleRoutes = new Hono<AppBindings>()
     if (!slug) throw new AppError("VALIDATION", "Slug không hợp lệ");
     const { articles } = container(c.env);
     const saved = await articles.upsert({ ...body.data, slug });
-    await Promise.all([invalidatePrefix(c.env.CACHE, "articles:"), c.env.CACHE.delete("seo:sitemap")]);
+    await Promise.all([
+      invalidatePrefix(c.env.CACHE, "articles:"),
+      c.env.CACHE.delete("seo:sitemap"),
+      c.env.CACHE.delete("seo:pillars"),
+      c.env.CACHE.delete("search:corpus:v1"),
+    ]);
     return c.json({ slug: saved.slug, status: saved.status });
   });
 
